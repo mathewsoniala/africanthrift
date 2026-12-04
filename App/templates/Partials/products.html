@@ -1,0 +1,568 @@
+{% load static l10n %}
+{# Needs the cart and wishlist partials included in navbar.html. Expects a "products" list from the view. #}
+{# Sizes are set by the seller: each product's "sizes" must be a LIST, e.g. ["UK 9"] or ["UK 8", "UK 9"]. Customers cannot change them. #}
+
+<style>
+    .pf-section {
+        max-width: 1200px;
+        margin: 1rem auto;
+        padding: 1.75rem 1rem 2.5rem;
+        scroll-margin-top: 80px;
+    }
+
+    /* ---------- Header + tools ---------- */
+    .pf-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .pf-title {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #111;
+    }
+
+    .pf-viewall {
+        border: 0;
+        background: none;
+        padding: 0;
+        font-size: 0.85rem;
+        color: #111;
+    }
+
+    .pf-viewall:hover { color: #22b14c; text-decoration: underline; }
+
+    .pf-tools {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .pf-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+    .pf-chip {
+        border: 1px solid #dcdcdc;
+        background: #fff;
+        color: #111;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 0.35rem 0.9rem;
+        border-radius: 50rem;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pf-chip:hover { border-color: #111; }
+    .pf-chip[aria-pressed="true"] { background: #111; border-color: #111; color: #fff; }
+
+    .pf-sort { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: #555; }
+    .pf-sort select { border: 1px solid #dcdcdc; border-radius: 0.5rem; padding: 0.3rem 0.5rem; font-size: 0.82rem; background: #fff; }
+
+    .pf-count { font-size: 0.8rem; color: #777; margin: 0 0 0.75rem; }
+
+    /* ---------- Grid + cards ---------- */
+    .pf-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 1rem;
+    }
+
+    .pf-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e5e5e5;
+        border-radius: 14px;
+        padding: 0.9rem;
+        background: #fff;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .pf-card:hover { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1); transform: translateY(-3px); }
+    .pf-card[hidden] { display: none; }
+
+    .pf-card .wishlist-btn { position: absolute; top: 14px; right: 14px; z-index: 2; }
+
+    /* Constant photo height on every card, whatever the picture's shape */
+    .pf-media {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 200px;
+        border: 0;
+        border-radius: 10px;
+        background: #f6f6f6;
+        padding: 0.5rem;
+        color: #c3c3c3;
+        font-size: 2.4rem;
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .pf-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;       /* whole shoe stays visible, never stretched */
+        transition: transform 0.25s ease;
+    }
+
+    .pf-card:hover .pf-media img { transform: scale(1.05); }
+    .pf-media:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+
+    .pf-name { font-size: 0.92rem; font-weight: 700; margin: 0.8rem 0 0; color: #111; }
+    .pf-cat { font-size: 0.78rem; color: #777; margin: 2px 0 0; }
+    .pf-size { font-size: 0.78rem; font-weight: 600; color: #333; margin: 2px 0 0.7rem; }
+
+    .pf-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+    .pf-price { font-weight: 800; font-size: 0.95rem; }
+    .pf-rating { font-size: 0.78rem; color: #444; white-space: nowrap; }
+    .pf-rating .fa-star { color: #f5a623; }
+    .pf-rating .pf-reviews { color: #888; }
+
+    /* Buttons on the card */
+    .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.9rem; }
+
+    .pf-btn {
+        border: 1px solid #111;
+        border-radius: 0.5rem;
+        padding: 0.5rem 0.4rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+    }
+
+    .pf-btn:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+
+    .pf-add { background: #fff; color: #111; }
+    .pf-add:hover { background: #111; color: #fff; }
+
+    .pf-buy { background: #c4e538; border-color: #c4e538; color: #101010; }
+    .pf-buy:hover { background: #d4f24a; border-color: #d4f24a; transform: translateY(-1px); }
+
+    .pf-view {
+        grid-column: 1 / -1;
+        border: 0;
+        background: transparent;
+        color: #555;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 0.2rem;
+    }
+
+    .pf-view:hover { color: #22b14c; text-decoration: underline; }
+
+    .pf-empty { text-align: center; color: #666; padding: 3rem 1rem; }
+
+    .pf-more { text-align: center; margin-top: 1.5rem; }
+
+    .pf-more button {
+        border: 1px solid #111;
+        background: #fff;
+        border-radius: 50rem;
+        padding: 0.6rem 1.6rem;
+        font-weight: 700;
+        font-size: 0.85rem;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .pf-more button:hover { background: #111; color: #fff; }
+
+    /* ---------- Quick view modal ---------- */
+    .qv-media {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 320px;                 /* constant height */
+        border-radius: 0.9rem;
+        background: #f6f6f6;
+        padding: 1rem;
+        color: #c3c3c3;
+        font-size: 3.5rem;
+        overflow: hidden;
+    }
+
+    .qv-media img { width: 100%; height: 100%; object-fit: contain; }
+
+    .qv-cat { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #777; margin: 0; }
+    .qv-name { font-size: 1.35rem; font-weight: 800; margin: 0.2rem 0 0.4rem; }
+    .qv-rating { font-size: 0.85rem; color: #444; }
+    .qv-rating .fa-star { color: #f5a623; }
+    .qv-price { font-size: 1.5rem; font-weight: 800; margin: 0.6rem 0; }
+    .qv-desc { color: #555; font-size: 0.9rem; }
+
+    /* Sizes are information only: plain tags, not buttons */
+    .qv-size-label { font-size: 0.85rem; font-weight: 700; margin: 0 0 0.4rem; }
+    .qv-size-label small { font-weight: 400; color: #777; }
+
+    .qv-size-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
+
+    .qv-size-tag {
+        display: inline-block;
+        min-width: 3.4rem;
+        text-align: center;
+        border: 1px solid #dcdcdc;
+        background: #f6f6f6;
+        border-radius: 0.4rem;
+        padding: 0.35rem 0.6rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #111;
+        cursor: default;
+        user-select: none;
+    }
+
+    .qv-size-none { font-size: 0.85rem; color: #777; }
+
+    .qv-actions { display: flex; gap: 0.6rem; align-items: center; }
+    .qv-actions .pf-btn { flex: 1; padding: 0.7rem 0.5rem; font-size: 0.9rem; }
+    .qv-actions .wishlist-btn { position: static; border: 1px solid #dcdcdc; box-shadow: none; flex: 0 0 auto; width: 44px; height: 44px; }
+
+    @media (max-width: 767.98px) {
+        .qv-media { height: 240px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pf-card, .pf-media img, .pf-btn, .pf-chip, .pf-more button { transition: none; }
+        .pf-card:hover, .pf-card:hover .pf-media img { transform: none; }
+    }
+</style>
+
+<section id="products" class="pf-section" aria-labelledby="pfTitle">
+
+    <div class="pf-head">
+        <h3 class="pf-title" id="pfTitle">Featured Products</h3>
+        <button type="button" class="pf-viewall" id="pfViewAll" aria-expanded="false" aria-controls="pfGrid">View all</button>
+    </div>
+
+    <div class="pf-tools">
+        <div class="pf-chips" id="pfChips" role="group" aria-label="Filter by category"></div>
+        <label class="pf-sort">Sort by
+            <select id="pfSort">
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="rating">Top rated</option>
+            </select>
+        </label>
+    </div>
+
+    <p class="pf-count" id="pfCount" aria-live="polite"></p>
+
+    <div class="pf-grid" id="pfGrid">
+    {% for p in products %}
+        <article class="pf-card"
+                 data-id="{{ p.id|default:forloop.counter }}"
+                 data-index="{{ forloop.counter }}"
+                 data-name="{{ p.name }}"
+                 data-category="{{ p.category }}"
+                 data-price="{{ p.price|unlocalize }}"
+                 data-rating="{{ p.rating|default:0|unlocalize }}"
+                 data-reviews="{{ p.reviews|default:0 }}"
+                 data-image="{% static p.image %}"
+                 data-description="{{ p.description|default:'' }}"
+                 data-size="{{ p.sizes|join:' / ' }}">
+
+            <button type="button" class="wishlist-btn" data-wishlist
+                    data-id="{{ p.id|default:forloop.counter }}" data-name="{{ p.name }}"
+                    data-price="{{ p.price|unlocalize }}" data-image="{% static p.image %}"
+                    aria-pressed="false" aria-label="Save {{ p.name }} to liked shoes">
+                <i class="fa-regular fa-heart" aria-hidden="true"></i>
+            </button>
+
+            <button type="button" class="pf-media" data-quick-view aria-label="Quick view {{ p.name }}">
+                <img src="{% static p.image %}" alt="{{ p.name }}" loading="lazy"
+                     onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                <i class="fa-solid fa-shoe-prints" hidden aria-hidden="true"></i>
+            </button>
+
+            <h4 class="pf-name">{{ p.name }}</h4>
+            <p class="pf-cat">{{ p.category }}</p>
+            <p class="pf-size">{% if p.sizes %}Size: {{ p.sizes|join:" / " }}{% else %}Size not listed{% endif %}</p>
+
+            <div class="pf-row">
+                <span class="pf-price">KES {{ p.price|floatformat:"0g" }}</span>
+                <span class="pf-rating">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i> {{ p.rating|floatformat:1 }}
+                    <span class="pf-reviews">({{ p.reviews }})</span>
+                </span>
+            </div>
+
+            <div class="pf-actions">
+                <button type="button" class="pf-btn pf-add" data-add-to-cart
+                        data-id="{{ p.id|default:forloop.counter }}" data-name="{{ p.name }}"
+                        data-price="{{ p.price|unlocalize }}" data-image="{% static p.image %}"
+                        data-size="{{ p.sizes|join:' / ' }}">
+                    <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>Add to cart
+                </button>
+                <button type="button" class="pf-btn pf-buy" data-buy-now
+                        data-id="{{ p.id|default:forloop.counter }}" data-name="{{ p.name }}"
+                        data-price="{{ p.price|unlocalize }}" data-image="{% static p.image %}"
+                        data-size="{{ p.sizes|join:' / ' }}">
+                    Buy now
+                </button>
+                <button type="button" class="pf-view" data-quick-view>
+                    <i class="fa-regular fa-eye me-1" aria-hidden="true"></i>Quick view
+                </button>
+            </div>
+        </article>
+    {% endfor %}
+    </div>
+
+    <p class="pf-empty" id="pfEmpty" hidden>No shoes in this category yet.</p>
+
+    <div class="pf-more">
+        <button type="button" id="pfMore" hidden></button>
+    </div>
+</section>
+
+<!-- ================= QUICK VIEW MODAL ================= -->
+<div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="qvName" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close quick view"></button>
+            </div>
+            <div class="modal-body pt-0">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="qv-media">
+                            <img id="qvImg" alt="" hidden>
+                            <i class="fa-solid fa-shoe-prints" id="qvIcon" aria-hidden="true"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="qv-cat" id="qvCat"></p>
+                        <h2 class="qv-name" id="qvName"></h2>
+                        <div class="qv-rating" id="qvRating"></div>
+                        <div class="qv-price" id="qvPrice"></div>
+                        <p class="qv-desc" id="qvDesc"></p>
+
+                        <p class="qv-size-label">Size <small>(set by the seller)</small></p>
+                        <div class="qv-size-list" id="qvSizes" role="list" aria-label="Sizes listed by the seller"></div>
+
+                        <div class="qv-actions">
+                            <button type="button" class="wishlist-btn" id="qvHeart" data-wishlist
+                                    data-id="" data-name="" data-price="" data-image="" aria-pressed="false">
+                                <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="pf-btn pf-add" id="qvAdd">Add to cart</button>
+                            <button type="button" class="pf-btn pf-buy" id="qvBuy">Buy now</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // ---------- Settings you can change ----------
+        var INITIAL = 8;                    // cards shown before "Show all"
+        var CURRENCY = 'KES';               // keep the same as the cart
+        var CHECKOUT_URL = '';              // e.g. "/checkout/" once that page exists. Empty = open the cart drawer
+
+        var grid = document.getElementById('pfGrid');
+        if (!grid) return;
+
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('.pf-card'));
+        var chipsEl = document.getElementById('pfChips');
+        var sortEl = document.getElementById('pfSort');
+        var countEl = document.getElementById('pfCount');
+        var emptyEl = document.getElementById('pfEmpty');
+        var moreBtn = document.getElementById('pfMore');
+        var viewAllBtn = document.getElementById('pfViewAll');
+
+        var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
+
+        var state = { category: 'all', sort: 'featured', expanded: false };
+
+        // ---------- Category chips (built from the cards themselves) ----------
+        var categories = [];
+        cards.forEach(function (c) {
+            var cat = c.dataset.category;
+            if (cat && categories.indexOf(cat) === -1) categories.push(cat);
+        });
+
+        ['all'].concat(categories).forEach(function (cat) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pf-chip';
+            b.dataset.cat = cat;
+            b.textContent = cat === 'all' ? 'All' : cat;
+            b.setAttribute('aria-pressed', cat === 'all' ? 'true' : 'false');
+            chipsEl.appendChild(b);
+        });
+
+        // ---------- Filter, sort, limit ----------
+        var sorters = {
+            'featured': function (a, b) { return Number(a.dataset.index) - Number(b.dataset.index); },
+            'price-asc': function (a, b) { return Number(a.dataset.price) - Number(b.dataset.price); },
+            'price-desc': function (a, b) { return Number(b.dataset.price) - Number(a.dataset.price); },
+            'rating': function (a, b) { return Number(b.dataset.rating) - Number(a.dataset.rating); }
+        };
+
+        function apply() {
+            var list = cards.filter(function (c) {
+                return state.category === 'all' || c.dataset.category === state.category;
+            }).sort(sorters[state.sort]);
+
+            cards.forEach(function (c) { c.hidden = true; });
+
+            var shown = 0;
+            list.forEach(function (c, i) {
+                grid.appendChild(c);                       // puts the card in sorted order
+                var visible = state.expanded || i < INITIAL;
+                c.hidden = !visible;
+                if (visible) shown++;
+            });
+
+            emptyEl.hidden = list.length > 0;
+            countEl.textContent = list.length ? 'Showing ' + shown + ' of ' + list.length + ' shoes' : '';
+
+            var needsMore = list.length > INITIAL;
+            moreBtn.hidden = !needsMore;
+            moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
+            viewAllBtn.hidden = !needsMore;
+            viewAllBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
+        }
+
+        chipsEl.addEventListener('click', function (e) {
+            var b = e.target.closest('.pf-chip');
+            if (!b) return;
+            state.category = b.dataset.cat;
+            state.expanded = false;
+            chipsEl.querySelectorAll('.pf-chip').forEach(function (x) {
+                x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+            });
+            apply();
+        });
+
+        sortEl.addEventListener('change', function () { state.sort = sortEl.value; apply(); });
+
+        function toggleExpanded() {
+            state.expanded = !state.expanded;
+            apply();
+            if (!state.expanded) document.getElementById('products').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        moreBtn.addEventListener('click', toggleExpanded);
+        viewAllBtn.addEventListener('click', toggleExpanded);
+
+        apply();
+
+        // ---------- Buy now (on the cards) ----------
+        function goCheckout() {
+            if (CHECKOUT_URL) { window.location.href = CHECKOUT_URL; }
+            else if (window.Cart) { window.Cart.open(); }
+        }
+
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-buy-now]');
+            if (!btn) return;
+            if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable Buy now.'); return; }
+            window.Cart.add({
+                id: btn.dataset.id, name: btn.dataset.name, price: btn.dataset.price,
+                image: btn.dataset.image, size: btn.dataset.size
+            });
+            goCheckout();
+        });
+
+        // ---------- Quick view (view only) ----------
+        var qvEl = document.getElementById('quickViewModal');
+        var qvImg = document.getElementById('qvImg');
+        var qvIcon = document.getElementById('qvIcon');
+        var qvSizes = document.getElementById('qvSizes');
+        var qvHeart = document.getElementById('qvHeart');
+        var current = null;
+
+        function ratingText(d) {
+            var rating = Number(d.rating) || 0;
+            return rating.toFixed(1) + '  (' + (d.reviews || 0) + ' reviews)';
+        }
+
+        function openQuickView(card) {
+            current = card.dataset;
+
+            document.getElementById('qvCat').textContent = current.category;
+            document.getElementById('qvName').textContent = current.name;
+            document.getElementById('qvPrice').textContent = money.format(Number(current.price) || 0);
+            document.getElementById('qvDesc').textContent = current.description || '';
+
+            var ratingEl = document.getElementById('qvRating');
+            ratingEl.replaceChildren();
+            var star = document.createElement('i');
+            star.className = 'fa-solid fa-star';
+            star.setAttribute('aria-hidden', 'true');
+            ratingEl.appendChild(star);
+            ratingEl.appendChild(document.createTextNode(' ' + ratingText(current)));
+
+            // Picture, with a placeholder icon if it fails to load
+            qvImg.hidden = false;
+            qvIcon.hidden = true;
+            qvImg.alt = current.name;
+            qvImg.onerror = function () { qvImg.hidden = true; qvIcon.hidden = false; };
+            qvImg.src = current.image;
+
+            // Sizes the seller listed: shown as plain tags, nothing to click
+            qvSizes.replaceChildren();
+            if (current.size) {
+                current.size.split(' / ').forEach(function (s) {
+                    var tag = document.createElement('span');
+                    tag.className = 'qv-size-tag';
+                    tag.setAttribute('role', 'listitem');
+                    tag.textContent = s.trim();
+                    qvSizes.appendChild(tag);
+                });
+            } else {
+                var none = document.createElement('span');
+                none.className = 'qv-size-none';
+                none.textContent = 'Size not listed';
+                qvSizes.appendChild(none);
+            }
+
+            // Point the heart at this product, then sync its state
+            qvHeart.dataset.id = current.id;
+            qvHeart.dataset.name = current.name;
+            qvHeart.dataset.price = current.price;
+            qvHeart.dataset.image = current.image;
+            if (window.Wishlist && window.Wishlist.sync) window.Wishlist.sync();
+
+            bootstrap.Modal.getOrCreateInstance(qvEl).show();
+        }
+
+        grid.addEventListener('click', function (e) {
+            var trigger = e.target.closest('[data-quick-view]');
+            if (!trigger) return;
+            openQuickView(trigger.closest('.pf-card'));
+        });
+
+        // Add from the quick view: close it first, then show the cart drawer
+        function addFromQuickView(buyNow) {
+            if (!current) return;
+            if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable the cart.'); return; }
+
+            window.Cart.add({
+                id: current.id, name: current.name, price: current.price,
+                image: current.image, size: current.size
+            });
+
+            qvEl.addEventListener('hidden.bs.modal', function () {
+                if (buyNow) { goCheckout(); } else { window.Cart.open(); }
+            }, { once: true });
+            bootstrap.Modal.getOrCreateInstance(qvEl).hide();
+        }
+
+        document.getElementById('qvAdd').addEventListener('click', function () { addFromQuickView(false); });
+        document.getElementById('qvBuy').addEventListener('click', function () { addFromQuickView(true); });
+    });
+</script>

@@ -1,0 +1,200 @@
+{% load static %}
+
+<style>
+    .cat-section {
+        padding: 1.75rem 0 2rem;
+        max-width: 1200px;
+        margin: 1rem auto;
+        font-family:system-ui,sans-serif;
+    }
+
+    .cat-title {
+        margin: 0 0 1rem;
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #111;
+    }
+
+    /* Phones and tablets: swipeable row. Desktop (992px+): 7 equal columns. */
+    .cat-list {
+        list-style: none;
+        margin: 0;
+        padding: 0 0 0.5rem;
+        display: flex;
+        gap: 1rem;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+
+    .cat-list::-webkit-scrollbar { display: none; }
+
+    .cat-list > li {
+        flex: 0 0 150px;
+        scroll-snap-align: start;
+    }
+
+    @media (min-width: 992px) {
+        .cat-list {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            overflow: visible;
+            padding-bottom: 0;
+        }
+
+        .cat-list > li { flex: initial; }
+    }
+
+    /* The card */
+    .cat-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        height: 100%;
+        padding: 1.1rem 0.75rem 1rem;
+        border-radius: 1rem;
+        background: #f4f4f4;
+        color: #111;
+        text-decoration: none;
+        transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+    .cat-card:hover,
+    .cat-card:focus-visible {
+        background: #fff;
+        color: #111;
+        transform: translateY(-5px);
+        box-shadow: 0 12px 26px rgba(0, 0, 0, 0.14);
+    }
+
+    .cat-card:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+
+    /* Fixed image area so every card lines up */
+    .cat-img {
+        width: 100%;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 0.9rem;
+    }
+
+    .cat-img img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        transition: transform 0.25s ease;
+    }
+
+    .cat-card:hover .cat-img img { transform: scale(1.07); }
+
+    /* Shown only if an image file is missing */
+    .cat-placeholder {
+        font-size: 2.2rem;
+        color: #b9b9b9;
+    }
+
+    .cat-label {
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .cat-card, .cat-img img { transition: none; }
+        .cat-card:hover, .cat-card:focus-visible { transform: none; }
+        .cat-card:hover .cat-img img { transform: none; }
+    }
+</style>
+
+<section id="categories" class="cat-section" aria-labelledby="catTitle">
+    <div class="container">
+        <h2 class="cat-title" id="catTitle">Shop by Category</h2>
+
+        {# Put each picture in static/images/categories/ (running.png, lifestyle.png, ...). A placeholder icon shows until the file exists. #}
+        <ul class="cat-list">
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/running.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Running</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/lifestyle.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Lifestyle</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/basketball.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Basketball</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/training.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Training</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/sneakers.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Sneakers</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/slides.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Slides</span>
+                </a>
+            </li>
+
+            <li>
+                <a href="#" class="cat-card">
+                    <span class="cat-img">
+                        <img src="{% static 'images/categories/boots.png' %}" alt="" width="140" height="96"
+                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                    </span>
+                    <span class="cat-label">Boots</span>
+                </a>
+            </li>
+
+        </ul>
+    </div>
+</section>
+

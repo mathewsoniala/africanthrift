@@ -1,0 +1,357 @@
+{% extends 'navbar.html' %}
+{% load static %}
+
+{% block body %}
+<style>
+    /* ================= ABOUT (from your about.html) ================= */
+    .about-hero {
+        background: #0a0a0a;
+        color: #fff;
+        padding: 6rem 0;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        scroll-margin-top: 60px;
+    }
+    .about-hero h1 {
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: -0.02em;
+        font-size: clamp(2.5rem, 5vw, 4rem);
+        margin-bottom: 1rem;
+    }
+    .about-hero h1 span { color: #c4e538; }
+    .about-hero p {
+        color: rgba(255, 255, 255, 0.8);
+        max-width: 600px;
+        margin: 0 auto;
+        font-size: 1.1rem;
+    }
+
+    .about-story { padding: 5rem 0; background: #f8f9fa; }
+    .about-story h2 { font-weight: 700; margin-bottom: 1.5rem; color: #111; }
+    .about-story p { color: #555; line-height: 1.8; margin-bottom: 1rem; }
+    .about-image {
+        border-radius: 1rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        width: 100%;
+        height: auto;
+        object-fit: cover;
+        aspect-ratio: 4/3;
+    }
+
+    .about-values { padding: 5rem 0; background: #fff; }
+    .value-card {
+        text-align: center;
+        padding: 2rem 1.5rem;
+        border-radius: 1rem;
+        background: #f8f9fa;
+        height: 100%;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .value-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+    .value-icon {
+        width: 60px;
+        height: 60px;
+        background: #c4e538;
+        color: #111;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin: 0 auto 1.5rem;
+    }
+    .value-card h4 { font-weight: 700; margin-bottom: 1rem; }
+    .value-card p { color: #666; font-size: 0.95rem; }
+
+    .about-cta { padding: 5rem 0; background: #0a0a0a; color: #fff; text-align: center; }
+    .about-cta h2 { font-weight: 800; text-transform: uppercase; margin-bottom: 1rem; }
+    .about-cta .btn-hero-primary {
+        background: #c4e538;
+        border: 1px solid #c4e538;
+        color: #101010;
+        font-weight: 600;
+        padding: 0.8rem 2rem;
+        border-radius: 0.4rem;
+        transition: transform 0.2s ease;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .about-cta .btn-hero-primary:hover { background: #d4f24a; border-color: #d4f24a; transform: translateY(-2px); }
+
+    /* ================= COMPANY (sidebar + sections) ================= */
+    .co {
+        max-width: 1100px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        gap: 2.5rem;
+        font-family: system-ui, sans-serif;
+    }
+
+    .co-menu {
+        position: sticky;
+        top: 90px;
+        align-self: start;
+        background: #f5f5f6;
+        border-radius: 14px;
+        padding: 1.25rem;
+    }
+    .co-menu h5 { margin: 0 0 0.9rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+    .co-menu ul { list-style: none; margin: 0; padding: 0; }
+    .co-menu a {
+        display: block;
+        padding: 0.55rem 0.75rem;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        color: #333;
+        text-decoration: none;
+        transition: background .2s, color .2s;
+    }
+    .co-menu a:hover { background: #111; color: #c6f21b; }
+    .co-menu a.seller-link { margin-top: 0.6rem; background: #c6f21b; color: #111; font-weight: 700; text-align: center; }
+    .co-menu a.seller-link:hover { background: #111; color: #c6f21b; }
+
+    .co-content section {
+        scroll-margin-top: 90px;
+        padding-bottom: 2.25rem;
+        margin-bottom: 2.25rem;
+        border-bottom: 1px solid #ececec;
+    }
+    .co-content section:last-child { border-bottom: 0; margin-bottom: 0; }
+    .co-content h2 { font-size: 1.4rem; font-weight: 800; margin: 0 0 0.5rem; }
+    .co-content h2::after { content: ""; display: block; width: 40px; height: 4px; margin-top: 0.5rem; border-radius: 2px; background: #c6f21b; }
+    .co-content p { color: #555; line-height: 1.65; font-size: 0.95rem; }
+
+    .co-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+    .co-card { background: #f5f5f6; border-radius: 12px; padding: 1.1rem 1.2rem; transition: transform .2s, box-shadow .2s; }
+    .co-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,.07); }
+    .co-card h4 { margin: 0 0 0.35rem; font-size: 1rem; font-weight: 700; }
+    .co-card p { margin: 0; font-size: 0.88rem; }
+    .co-meta { font-size: 0.75rem; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.4rem; display: block; }
+    .co-link { display: inline-block; margin-top: 0.7rem; font-size: 0.85rem; font-weight: 600; color: #111; text-decoration: none; border-bottom: 2px solid #c6f21b; }
+    .co-link:hover { color: #111; background: #c6f21b; }
+
+    .job { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.2rem; margin-top: 0.75rem; border: 1px solid #e5e5e5; border-radius: 12px; background: #fff; }
+    .job:hover { border-color: #c6f21b; }
+    .job h4 { margin: 0 0 0.2rem; font-size: 1rem; font-weight: 700; }
+    .job p { margin: 0; font-size: 0.85rem; }
+    .tag { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; background: #111; color: #c6f21b; font-size: 0.7rem; font-weight: 700; margin-right: 0.4rem; }
+    .job-btn { flex-shrink: 0; padding: 0.5rem 1rem; border-radius: 8px; background: #111; color: #fff; font-size: 0.82rem; font-weight: 600; text-decoration: none; }
+    .job-btn:hover { background: #c6f21b; color: #111; }
+
+    .stat { text-align: center; }
+    .stat strong { display: block; font-size: 2rem; font-weight: 800; color: #111; }
+    .stat span { font-size: 0.85rem; color: #666; }
+
+    .seller-box { background: #0a0a0a; color: #fff; border-radius: 16px; padding: 1.75rem; margin-top: 1.25rem; }
+    .seller-box h4 { color: #c6f21b; margin: 0 0 0.75rem; font-size: 1rem; }
+    .seller-box ul { margin: 0 0 1.25rem; padding-left: 1.1rem; color: #ccc; font-size: 0.9rem; line-height: 1.8; }
+    .seller-form { display: grid; gap: 0.75rem; }
+    .seller-form input, .seller-form textarea {
+        width: 100%; padding: 0.7rem 0.9rem; border-radius: 8px;
+        border: 1px solid #333; background: #1a1a1a; color: #fff; font-size: 0.9rem;
+    }
+    .seller-form input::placeholder, .seller-form textarea::placeholder { color: #777; }
+    .seller-form input:focus, .seller-form textarea:focus { outline: none; border-color: #c6f21b; }
+    .seller-form button { padding: 0.75rem 1.2rem; border: 0; border-radius: 8px; background: #c6f21b; color: #111; font-weight: 700; cursor: pointer; transition: background .2s; }
+    .seller-form button:hover { background: #d8ff3a; }
+    .co-alert { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.88rem; }
+    .co-alert.success { background: #e6f7ea; color: #14612c; }
+    .co-alert.error { background: #fdeaea; color: #8a1c1c; }
+
+    @media (max-width: 800px) {
+        .co { grid-template-columns: 1fr; gap: 1.5rem; }
+        .co-menu { position: static; }
+        .co-menu ul { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+        .co-menu a.seller-link { margin-top: 0; }
+        .job { flex-direction: column; align-items: flex-start; }
+    }
+</style>
+
+<!-- ============ ABOUT: Hero ============ -->
+<section class="about-hero" id="about">
+    <div class="container px-4">
+        <h1>Our <span>Story</span></h1>
+        <p>Redefining footwear with authenticity, style, and a touch of African heritage.</p>
+    </div>
+</section>
+
+<!-- ============ ABOUT: Story ============ -->
+<section class="about-story">
+    <div class="container px-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <h2>More Than Just Shoes</h2>
+                <p>
+                    Welcome to <strong>African Thrift</strong>. We started with a simple mission: to provide
+                    high-quality, authentic branded footwear that doesn't compromise on style, comfort, or your wallet.
+                </p>
+                <p>
+                    We believe that a great pair of shoes can change your posture, your confidence, and your day.
+                    Whether you're looking for rare thrift finds, premium sports gear, or everyday sneakers,
+                    our curated collection is designed to help you own every step.
+                </p>
+                <p>
+                    By blending global brands with the vibrant spirit of African thrift culture, we offer
+                    a unique shopping experience for adults and kids alike.
+                </p>
+            </div>
+            <div class="col-lg-6">
+                <img src="{% static 'images/Adidas Fabela Zone Purple Hockey Shoes 25_26 - UK 10.jpg' %}"
+                     alt="African Thrift Store"
+                     class="about-image">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ ABOUT: Values ============ -->
+<section class="about-values">
+    <div class="container px-4">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold">Why Choose Us?</h2>
+            <p class="text-muted">The pillars that keep our customers coming back.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="value-card">
+                    <div class="value-icon"><i class="fa-solid fa-check-double"></i></div>
+                    <h4>100% Authentic</h4>
+                    <p>We take pride in sourcing only genuine brands. No fakes, no compromises—just quality you can trust.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="value-card">
+                    <div class="value-icon"><i class="fa-solid fa-tags"></i></div>
+                    <h4>Unbeatable Value</h4>
+                    <p>Thrift smart. We believe premium style shouldn't break the bank, which is why we keep our prices fair.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="value-card">
+                    <div class="value-icon"><i class="fa-solid fa-shoe-prints"></i></div>
+                    <h4>Style &amp; Comfort</h4>
+                    <p>From the court to the street, we handpick shoes that not only look great but feel incredible all day long.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ COMPANY: sidebar + sections ============ -->
+<div class="co">
+
+    <aside class="co-menu">
+        <h5>Company</h5>
+        <ul>
+            <li><a href="#about">About Us</a></li>
+            <li><a href="#careers">Careers</a></li>
+            <li><a href="#sustainability">Sustainability</a></li>
+            <li><a href="#blog">Blog</a></li>
+            <li><a href="#stores">Store Locator</a></li>
+            <li><a href="#seller" class="seller-link">Become a Seller</a></li>
+        </ul>
+    </aside>
+
+    <div class="co-content">
+
+        <section id="careers">
+            <h2>Careers</h2>
+            <p>Join a small team that loves shoes and good service. Here's what's open right now.</p>
+            {% for job in jobs %}
+            <div class="job">
+                <div>
+                    <h4>{{ job.title }}</h4>
+                    <p><span class="tag">{{ job.type }}</span><span class="tag">{{ job.location }}</span></p>
+                    <p>{{ job.desc }}</p>
+                </div>
+                <a class="job-btn" href="mailto:careers@yourstore.com?subject=Application: {{ job.title|urlencode }}">Apply</a>
+            </div>
+            {% endfor %}
+        </section>
+
+        <section id="sustainability">
+            <h2>Sustainability</h2>
+            <p>Giving good shoes a second life keeps them out of landfill. We also work to cut waste in how we pack and ship.</p>
+            <div class="co-grid">
+                <div class="co-card stat"><strong>5,000+</strong><span>Pairs given a second life</span></div>
+                <div class="co-card stat"><strong>100%</strong><span>Recyclable packaging</span></div>
+                <div class="co-card stat"><strong>0</strong><span>Single-use plastic bags</span></div>
+            </div>
+        </section>
+
+        <section id="blog">
+            <h2>Blog</h2>
+            <p>Guides, tips, and news from the team.</p>
+            <div class="co-grid">
+                {% for post in posts %}
+                <article class="co-card">
+                    <span class="co-meta">{{ post.category }} &middot; {{ post.date }}</span>
+                    <h4>{{ post.title }}</h4>
+                    <p>{{ post.excerpt }}</p>
+                    <a class="co-link" href="#">Read more</a>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section id="stores">
+            <h2>Store Locator</h2>
+            <p>Visit us in person and try before you buy.</p>
+            <div class="co-grid">
+                {% for s in stores %}
+                <div class="co-card">
+                    <h4>{{ s.name }}</h4>
+                    <p>{{ s.address }}</p>
+                    <p>{{ s.hours }}</p>
+                    <p>{{ s.phone }}</p>
+                    <a class="co-link" target="_blank" rel="noopener"
+                       href="https://www.google.com/maps/search/?api=1&query={{ s.address|urlencode }}">Get directions</a>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section id="seller">
+            <h2>Become a Seller</h2>
+            <p>Have authentic shoes to sell? List them with us and reach more customers.</p>
+            <div class="seller-box">
+                <h4>Why sell with us</h4>
+                <ul>
+                    <li>Reach customers who are already looking for branded shoes</li>
+                    <li>We handle checkout, payments, and customer support</li>
+                    <li>Simple, transparent commission with no listing fees</li>
+                </ul>
+
+                {% for m in messages %}
+                <div class="co-alert {{ m.tags }}">{{ m }}</div>
+                {% endfor %}
+
+                <form class="seller-form" method="post" action="{% url 'about' %}">
+                    {% csrf_token %}
+                    <input type="text" name="name" placeholder="Your name" required>
+                    <input type="email" name="email" placeholder="Email address" required>
+                    <input type="text" name="business" placeholder="Business or shop name" required>
+                    <textarea name="about" rows="3" placeholder="What do you sell?"></textarea>
+                    <button type="submit">Apply to Sell</button>
+                </form>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+<!-- ============ ABOUT: CTA ============ -->
+<section class="about-cta">
+    <div class="container px-4">
+        <h2>Ready to find your next pair?</h2>
+        <p class="text-muted mb-4">Explore our latest collections and step up your game.</p>
+        <a href="{% url 'home' %}#products" class="btn-hero-primary">Shop Brands</a>
+    </div>
+</section>
+
+{% include 'partials/footer.html' %}
+{% endblock %}

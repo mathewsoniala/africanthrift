@@ -1,0 +1,240 @@
+{% extends 'navbar.html' %}
+{% load static %}
+
+{% block body %}
+<style>
+    html {
+    scroll-behavior: smooth;
+    }
+
+    #products, #brands, #categories, #new-arrivals, #footer {
+    scroll-margin-top: 80px;   /* match your navbar height */
+    }
+
+    .hero {
+        --lime: #c4e538;
+        --lime-dark: #a9cc1c;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        min-height: min(82vh, 760px);
+        padding: 3rem 0;
+        background: #0a0a0a;
+        color: #fff;
+    }
+
+    /* Soft spotlight + faint speed lines for texture */
+    .hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -3;
+        background:
+            radial-gradient(60% 80% at 70% 50%, rgba(255, 255, 255, 0.09), transparent 70%),
+            repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 10px);
+    }
+
+    /* Big outlined background words */
+    .hero-ghost {
+        position: absolute;
+        z-index: -2;
+        font-weight: 800;
+        font-style: italic;
+        text-transform: uppercase;
+        line-height: 0.9;
+        color: transparent;
+        -webkit-text-stroke: 2px rgba(255, 255, 255, 0.16);
+        font-size: clamp(4rem, 13vw, 11rem);
+        white-space: nowrap;
+        pointer-events: none;
+        user-select: none;
+    }
+
+    .ghost-top { top: 4%; right: 10%; }
+    .ghost-bottom { bottom: 1%; right: 2%; }
+
+    /* Lime "paint stroke" behind the shoe */
+    .hero-stroke {
+        position: absolute;
+        z-index: -1;
+        right: -6%;
+        top: 8%;
+        width: 58%;
+        height: 84%;
+        background: linear-gradient(120deg, transparent 0%, var(--lime) 38%, var(--lime-dark) 100%);
+        clip-path: polygon(34% 0, 100% 0, 86% 100%, 0 72%, 22% 36%);
+        opacity: 0.92;
+    }
+
+    .hero-stroke.thin {
+        right: 10%;
+        top: 58%;
+        width: 40%;
+        height: 12%;
+        opacity: 0.55;
+        clip-path: polygon(10% 0, 100% 30%, 90% 100%, 0 70%);
+    }
+
+    /* Headline */
+    .hero h1 {
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: clamp(2.8rem, 7vw, 5rem);
+        line-height: 1.05;
+        letter-spacing: -0.01em;
+        margin-bottom: 1.25rem;
+    }
+
+    .hero h1 .lime { color: var(--lime); }
+
+    .hero p.lead-text {
+        color: rgba(255, 255, 255, 0.82);
+        max-width: 26rem;
+        margin-bottom: 1.75rem;
+    }
+
+    /* Buttons */
+    .btn-hero-primary,
+    .btn-hero-outline {
+        font-weight: 600;
+        padding: 0.7rem 1.4rem;
+        border-radius: 0.4rem;
+        transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .btn-hero-primary {
+        background: var(--lime);
+        border: 1px solid var(--lime);
+        color: #101010;
+    }
+
+    .btn-hero-primary:hover {
+        background: #d4f24a;
+        border-color: #d4f24a;
+        color: #101010;
+        transform: translateY(-2px);
+    }
+
+    .btn-hero-outline {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        color: #fff;
+    }
+
+    .btn-hero-outline:hover {
+        background: #fff;
+        color: #101010;
+        transform: translateY(-2px);
+    }
+
+    /* Shoe: a white glow behind it, and the photo is multiplied onto it so
+       a white photo background melts into the dark hero */
+    .shoe-stage { position: relative; }
+
+    .shoe-stage::before {
+        content: "";
+        position: absolute;
+        inset: 6% 6%;
+        z-index: 0;
+        background: radial-gradient(closest-side, #fff 55%, rgba(255, 255, 255, 0) 100%);
+        filter: blur(12px);
+    }
+
+    .shoe-stage img {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        height: auto;
+        mix-blend-mode: multiply;
+        transform: rotate(-10deg);
+        animation: shoe-float 6s ease-in-out infinite;
+    }
+
+    @keyframes shoe-float {
+        0%, 100% { transform: rotate(-10deg) translateY(0); }
+        50%      { transform: rotate(-10deg) translateY(-12px); }
+    }
+
+    /* Slide indicator (01 --- 02 03) */
+    .hero-dots {
+        position: absolute;
+        right: 2rem;
+        bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.8rem;
+        color: rgba(255, 255, 255, 0.6);
+    }
+
+    .hero-dots .on { color: #fff; font-weight: 700; }
+
+    .hero-dots i {
+        display: block;
+        width: 2.5rem;
+        height: 2px;
+        background: var(--lime);
+    }
+
+    @media (max-width: 991.98px) {
+        .hero { padding: 2.5rem 0 4rem; text-align: center; }
+        .hero p.lead-text { margin-inline: auto; }
+        .shoe-stage { max-width: 520px; margin: 2rem auto 0; }
+        .ghost-top { top: 2%; right: 4%; }
+        .hero-stroke { width: 80%; right: -20%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .shoe-stage img { animation: none; }
+        .btn-hero-primary, .btn-hero-outline { transition: none; }
+    }
+</style>
+
+<section class="hero" aria-label="Featured collection">
+    <!-- Decorative background -->
+    <span class="hero-ghost ghost-top" aria-hidden="true">Never</span>
+    <span class="hero-ghost ghost-bottom" aria-hidden="true">Stop</span>
+    <span class="hero-stroke" aria-hidden="true"></span>
+    <span class="hero-stroke thin" aria-hidden="true"></span>
+
+    <div class="container-fluid px-4 px-lg-5">
+        <div class="row align-items-center g-4">
+
+            <div class="col-lg-5 ">
+                <h1>Own<br>Every<br><span class="lime">Step</span></h1>
+                <p class="lead-text">
+                    Explore the best collection of branded shoes and move
+                    with style and confidence.
+                </p>
+                <div class="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
+                    <a href="#products" class="btn btn-hero-primary">
+                        Shop Now <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+                    </a>
+                    <a href="#brands" class="btn btn-hero-outline">Explore Brands</a>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="shoe-stage">
+                    <img src="{% static 'images/Adidas Fabela Zone Purple Hockey Shoes 25_26 - UK 10.jpg' %}"
+                         alt="Adidas Fabela Zone purple hockey shoes">
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="hero-dots" aria-hidden="true">
+        <span class="on">01</span><i></i><span>02</span><span>03</span>
+    </div>
+</section>
+{% include 'partials/brands.html' %}
+{% include 'partials/categories.html' %}
+{% include 'partials/products.html' %}
+{% include 'partials/new_arrivals.html' %}
+{% include 'partials/badges.html' %}
+{% include 'partials/footer.html' %}
+{% endblock %}

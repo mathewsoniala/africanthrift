@@ -1,0 +1,171 @@
+{% load static %}
+
+<style>
+    .promo-grid {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 1.75rem 0 2rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 1.25rem;
+        font-family: system-ui, sans-serif;
+    }
+
+    .promo-card {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        gap: 1rem;
+        min-height: 260px;
+        padding: 2rem;
+        border-radius: 20px;
+        background: linear-gradient(135deg, #1c1c1c, #0e0e0e);
+        border: 1px solid #262626;
+        color: #fff;
+        transition: transform .25s, box-shadow .25s;
+    }
+    .promo-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 30px rgba(0, 0, 0, .25);
+    }
+
+    /* soft lime glow behind the image */
+    .promo-card::before {
+        content: "";
+        position: absolute;
+        right: -60px;
+        top: 50%;
+        width: 320px;
+        height: 320px;
+        transform: translateY(-50%);
+        background: radial-gradient(circle, rgba(198, 242, 27, .18), transparent 65%);
+        pointer-events: none;
+    }
+
+    .promo-text { position: relative; z-index: 2; }
+
+    .promo-tag {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #c6f21b;
+        margin-bottom: 0.6rem;
+    }
+    .promo-title {
+        font-size: clamp(1.5rem, 2.4vw, 2rem);
+        font-weight: 800;
+        line-height: 1.1;
+        margin: 0 0 0.7rem;
+    }
+    .promo-desc {
+        font-size: 0.9rem;
+        line-height: 1.5;
+        color: #b5b5b5;
+        margin: 0 0 1.5rem;
+    }
+
+    .promo-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background .2s;
+    }
+    .promo-btn span { transition: transform .2s; }
+    .promo-btn:hover span { transform: translateX(4px); }
+    .promo-btn.light { background: #fff; color: #111; }
+    .promo-btn.light:hover { background: #e9e9e9; }
+    .promo-btn.lime { background: #c6f21b; color: #111; }
+    .promo-btn.lime:hover { background: #d8ff3a; }
+
+    /* image column */
+    .promo-media {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 180px;
+    }
+    .promo-media img {
+        width: 100%;
+        max-height: 220px;
+        object-fit: contain;
+        filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .5));
+        transform: rotate(-8deg);
+        transition: transform .3s;
+    }
+    .promo-card:hover .promo-media img { transform: rotate(-4deg) scale(1.05); }
+
+    /* discount badge */
+    .promo-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 3;
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        background: #c6f21b;
+        color: #111;
+        font-size: 0.85rem;
+        font-weight: 800;
+    }
+
+    /* Use this when the image still has a solid background */
+    .promo-card--panel .promo-media {
+        background: #f3f4f5;
+        border-radius: 14px;
+        padding: 0.75rem;
+    }
+    .promo-card--panel .promo-media img,
+    .promo-card--panel:hover .promo-media img {
+        mix-blend-mode: multiply;
+        filter: none;
+        transform: none;
+    }
+    .promo-card--panel .promo-badge { top: 0.6rem; right: 0.6rem; }
+
+    @media (max-width: 520px) {
+        .promo-card { grid-template-columns: 1fr; padding: 1.5rem; }
+        .promo-media { order: -1; }
+    }
+</style>
+
+<section id="new-arrivals" class="promo-grid">
+
+  <!-- New Arrivals -->
+  <div class="promo-card promo-card--panel">
+    <div class="promo-text">
+      <span class="promo-tag">New Arrivals</span>
+      <h3 class="promo-title">Just Dropped</h3>
+      <p class="promo-desc">Check out the latest sneakers from top brands.</p>
+      <a href="#" class="promo-btn light">Shop New Arrivals <span>&rarr;</span></a>
+    </div>
+    <div class="promo-media">
+      <img src="{% static 'images/products/Adidas Adizero Lux 3 LE Multicolour Hockey Shoes 26_27 - UK 6.png' %}" alt="New arrival sneaker">
+    </div>
+  </div>
+
+  <!-- Summer Sale -->
+  <div class="promo-card promo-card--panel">
+    <div class="promo-text">
+      <span class="promo-tag">Summer Sale</span>
+      <h3 class="promo-title">Up to 40% Off</h3>
+      <p class="promo-desc">On selected items. Limited time only!</p>
+      <a href="#" class="promo-btn lime">Shop the Sale <span>&rarr;</span></a>
+    </div>
+    <div class="promo-media">
+      <span class="promo-badge">-40%</span>
+      <img src="{% static 'images/products/Adidas Terrex Agravic TT trail running shoes, Drop shipping Whatsapp：+8613636943557.png' %}" alt="Sale sneaker">
+    </div>
+  </div>
+
+</section>

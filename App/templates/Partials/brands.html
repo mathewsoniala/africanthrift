@@ -1,0 +1,251 @@
+{% load static %}
+
+<style>
+    .brands-section {
+        border-bottom: 1px solid #ececec;
+        max-width: 1200px;
+        margin: 1rem auto;
+        padding: 1.75rem 0 2rem;
+        font-family:system-ui,sans-serif;
+    }
+
+    /* Heading row: "TOP BRANDS" left, "View all" right */
+    .brands-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 0.75rem;
+    }
+
+    .brands-title {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #111;
+    }
+
+    .brands-viewall {
+        font-size: 0.8rem;
+        color: #111;
+        text-decoration: none;
+    }
+
+    .brands-viewall:hover { color: #22b14c; text-decoration: underline; }
+
+    /* Scrolling strip */
+    .brands-wrap { position: relative; }
+
+    .brands-scroller {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;            /* Firefox */
+        -ms-overflow-style: none;         /* old Edge */
+    }
+
+    .brands-scroller::-webkit-scrollbar { display: none; }
+
+    .brands-scroller:focus-visible {
+        outline: 2px solid #22b14c;
+        outline-offset: 2px;
+    }
+
+    /* Each brand cell: 1/7 of the width on desktop, never narrower than 160px */
+    .brand-item {
+        flex: 0 0 calc(100% / 7);
+        min-width: 160px;
+        height: 88px;
+        padding: 0 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        scroll-snap-align: start;
+        text-decoration: none;
+        color: #111;
+        transition: transform 0.2s ease;
+    }
+
+    .brand-item:hover { transform: translateY(-3px); }
+
+    /* Every logo file is the same 300x112 canvas, so one fixed box gives equal sizes */
+    .brand-item img {
+        display: block;
+        width: 100%;
+        max-width: 150px;
+        height: 56px;
+        object-fit: contain;
+        filter: grayscale(1);
+        opacity: 0.9;
+        transition: filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* Brand colours appear on hover (Reebok, Grays) */
+    .brand-item:hover img,
+    .brand-item:focus-visible img {
+        filter: none;
+        opacity: 1;
+    }
+
+    /* Text shown only if a logo file is missing */
+    .brand-name {
+        font-weight: 800;
+        font-size: 1rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-align: center;
+    }
+
+    /* Round arrow buttons */
+    .brands-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 2;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid #dcdcdc;
+        background: #fff;
+        color: #111;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .brands-nav:hover { background: #111; color: #fff; }
+    .brands-nav:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+    .brands-nav.prev { left: -6px; }
+    .brands-nav.next { right: -6px; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .brand-item, .brand-item img, .brands-nav { transition: none; }
+        .brand-item:hover { transform: none; }
+    }
+</style>
+
+<section id="brands" class="brands-section" aria-labelledby="brandsTitle">
+    <div class="container">
+
+        <div class="brands-head">
+            <h2 class="brands-title" id="brandsTitle">Top Brands</h2>
+            <a href="#" class="brands-viewall">View all</a>
+        </div>
+
+        <div class="brands-wrap">
+            <button type="button" class="brands-nav prev" id="brandsPrev" aria-label="Previous brands" hidden>
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+
+            {# tabindex="0" lets keyboard users scroll the strip with the arrow keys #}
+            <div class="brands-scroller" id="brandsScroller" tabindex="0" role="list" aria-label="Brands">
+
+                {# Logo files live in static/images/brands/. If one is missing, the brand name shows as text instead. #}
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/nike.png' %}" alt="Nike" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Nike</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/adidas.png' %}" alt="Adidas" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Adidas</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/puma.png' %}" alt="Puma" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Puma</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/new-balance.png' %}" alt="New Balance" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>New Balance</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/converse.png' %}" alt="Converse" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Converse</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/vans.png' %}" alt="Vans" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Vans</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/reebok.png' %}" alt="Reebok" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Reebok</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/asics.png' %}" alt="ASICS" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>ASICS</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/under-armour.png' %}" alt="Under Armour" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Under Armour</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/mizuno.png' %}" alt="Mizuno" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Mizuno</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/grays.png' %}" alt="Grays" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Grays</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/kookaburra.png' %}" alt="Kookaburra" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Kookaburra</span>
+                </a>
+                <a href="#" class="brand-item" role="listitem">
+                    <img src="{% static 'images/brands/y1.png' %}" alt="Y1" width="150" height="56"
+                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                    <span class="brand-name" hidden>Y1</span>
+                </a>
+
+            </div>
+
+            <button type="button" class="brands-nav next" id="brandsNext" aria-label="Next brands">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+
+    </div>
+</section>
+
+<script>
+    (function () {
+        var scroller = document.getElementById('brandsScroller');
+        var prev = document.getElementById('brandsPrev');
+        var next = document.getElementById('brandsNext');
+
+        // Show each arrow only when there is more to scroll in that direction
+        function update() {
+            var max = scroller.scrollWidth - scroller.clientWidth - 2;
+            prev.hidden = scroller.scrollLeft <= 2;
+            next.hidden = scroller.scrollLeft >= max;
+        }
+
+        function step(direction) {
+            var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            scroller.scrollBy({
+                left: direction * scroller.clientWidth * 0.8,
+                behavior: reduce ? 'auto' : 'smooth'
+            });
+        }
+
+        prev.addEventListener('click', function () { step(-1); });
+        next.addEventListener('click', function () { step(1); });
+        scroller.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        update();
+    })();
+</script>
