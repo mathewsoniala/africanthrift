@@ -17,8 +17,12 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from App.views import *
-
+from django.urls import path, include
 urlpatterns = [
+    path('accounts/', include('allauth.urls')),
+    path('signup/', SignUp, name='signup'),
+    path('signin/', Signin, name='signin'),
+    path('signout/', Signout, name='signout'),
     path('admin/', admin.site.urls),
     path('', Home, name = 'home'),
     path('navigation/', NavigationBar , name = 'navbar'),

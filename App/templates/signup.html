@@ -1,0 +1,378 @@
+{% extends 'navbar.html' %}
+{% load static %}
+{% load socialaccount %}
+
+{% block body %}
+{% include 'partials/auth_styles.html' %}
+<style>
+    .si-wrap {
+        min-height: calc(100vh - 140px);
+        display: flex;
+        align-items: center;
+        padding: 2.5rem 0;
+        background: #f6f6f6;
+    }
+
+    .si-card {
+        display: grid;
+        grid-template-columns: 1fr;
+        max-width: 960px;
+        margin: 0 auto;
+        background: #fff;
+        border-radius: 1.25rem;
+        overflow: hidden;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
+    }
+
+    @media (min-width: 992px) {
+        .si-card { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ---------- Left brand panel ---------- */
+    .si-side {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        display: none;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 2.5rem;
+        background: #0a0a0a;
+        color: #fff;
+        min-height: 520px;
+    }
+
+    @media (min-width: 992px) {
+        .si-side { display: flex; }
+    }
+
+    .si-side::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background:
+            radial-gradient(70% 60% at 70% 30%, rgba(255, 255, 255, 0.1), transparent 70%),
+            repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 10px);
+    }
+
+    .si-stroke {
+        position: absolute;
+        z-index: -1;
+        top: -5%;
+        right: -25%;
+        width: 90%;
+        height: 70%;
+        background: linear-gradient(120deg, transparent 0%, #c4e538 40%, #a9cc1c 100%);
+        clip-path: polygon(34% 0, 100% 0, 86% 100%, 0 72%, 22% 36%);
+        opacity: 0.92;
+    }
+
+    .si-side h2 {
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 2.6rem;
+        line-height: 1.05;
+        margin-bottom: 0.75rem;
+    }
+
+    .si-side h2 span { color: #c4e538; }
+    .si-side p { color: rgba(255, 255, 255, 0.8); margin: 0; max-width: 20rem; }
+
+    /* ---------- Form panel ---------- */
+    .si-form { padding: 2.5rem 2rem; }
+
+    @media (min-width: 576px) {
+        .si-form { padding: 3rem 3rem; }
+    }
+
+    .si-form h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: 0.25rem; }
+    .si-sub { color: #666; margin-bottom: 1.75rem; }
+
+    .si-label { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.35rem; }
+
+    .si-input {
+        width: 100%;
+        height: 48px;
+        padding: 0 1rem;
+        border: 1px solid #d5d5d5;
+        border-radius: 0.6rem;
+        font-size: 0.95rem;
+        background: #fff;
+    }
+
+    .si-input:focus {
+        outline: none;
+        border-color: #22b14c;
+        box-shadow: 0 0 0 3px rgba(34, 177, 76, 0.18);
+    }
+
+    .si-pass { position: relative; }
+    .si-pass .si-input { padding-right: 3rem; }
+
+    .si-eye {
+        position: absolute;
+        top: 0;
+        right: 0;
+        height: 48px;
+        width: 48px;
+        border: 0;
+        background: transparent;
+        color: #666;
+    }
+
+    .si-eye:hover { color: #111; }
+    .si-eye:focus-visible { outline: 2px solid #22b14c; outline-offset: -2px; border-radius: 0.6rem; }
+
+    .si-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin: 1rem 0 1.4rem;
+        font-size: 0.85rem;
+    }
+
+    .si-row a { color: #111; font-weight: 600; text-decoration: none; }
+    .si-row a:hover { color: #22b14c; text-decoration: underline; }
+
+    .si-submit {
+        width: 100%;
+        height: 50px;
+        border: 1px solid #c4e538;
+        border-radius: 0.6rem;
+        background: #c4e538;
+        color: #101010;
+        font-weight: 800;
+        font-size: 0.95rem;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .si-submit:hover { background: #d4f24a; transform: translateY(-1px); }
+    .si-submit:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+    .si-alt { margin-top: 1.4rem; text-align: center; font-size: 0.9rem; color: #555; }
+    .si-alt a { color: #111; font-weight: 700; text-decoration: none; }
+    .si-alt a:hover { color: #22b14c; text-decoration: underline; }
+
+    .si-error {
+        display: flex;
+        gap: 0.6rem;
+        align-items: flex-start;
+        background: #fdecea;
+        color: #b3261e;
+        border: 1px solid #f5c6c2;
+        border-radius: 0.6rem;
+        padding: 0.7rem 0.9rem;
+        font-size: 0.88rem;
+        margin-bottom: 1.2rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .si-submit { transition: none; }
+        .si-submit:hover { transform: none; }
+    }
+
+    <style>
+    /* ---------- Create account + Google additions ---------- */
+    .si-input.is-invalid { border-color: #b3261e; }
+    .su-err { color: #b3261e; font-size: 0.8rem; margin-top: 0.3rem; }
+
+    .su-google {
+        display: flex; align-items: center; justify-content: center; gap: 0.7rem;
+        width: 100%; height: 50px;
+        border: 1px solid #d5d5d5; border-radius: 0.6rem;
+        background: #fff; color: #111;
+        font-weight: 700; font-size: 0.95rem; text-decoration: none;
+        transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+    }
+    .su-google:hover { background: #f6f6f6; border-color: #111; color: #111; transform: translateY(-1px); }
+    .su-google:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+    .su-google svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+    .su-divider {
+        display: flex; align-items: center; gap: 0.9rem;
+        margin: 1.4rem 0; color: #888; font-size: 0.8rem;
+        text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    .su-divider::before, .su-divider::after { content: ""; flex: 1; height: 1px; background: #e3e3e3; }
+
+    .su-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 0.5rem; }
+    .su-meter i { height: 4px; border-radius: 2px; background: #e3e3e3; transition: background-color .2s; }
+    .su-meter[data-level="1"] i:nth-child(-n+1) { background: #e5231b; }
+    .su-meter[data-level="2"] i:nth-child(-n+2) { background: #f5a623; }
+    .su-meter[data-level="3"] i:nth-child(-n+3) { background: #a9cc1c; }
+    .su-meter[data-level="4"] i:nth-child(-n+4) { background: #22b14c; }
+    .su-meter-label { font-size: 0.75rem; color: #777; margin-top: 0.25rem; min-height: 1em; }
+
+    .su-terms { font-size: 0.85rem; color: #555; margin: 1.1rem 0 1.3rem; }
+    .su-terms a { color: #111; font-weight: 600; }
+    .su-terms a:hover { color: #22b14c; }
+
+    .su-perks { list-style: none; padding: 0; margin: 1.25rem 0 0; }
+    .su-perks li { display: flex; align-items: center; gap: 0.6rem; color: rgba(255,255,255,.85); font-size: 0.92rem; margin-bottom: 0.55rem; }
+    .su-perks i { color: #c4e538; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .su-google, .su-meter i { transition: none; }
+        .su-google:hover { transform: none; }
+    }
+</style>
+<main class="si-wrap">
+    <div class="container px-3">
+        <div class="si-card">
+
+            <aside class="si-side" aria-hidden="true">
+                <span class="si-stroke"></span>
+                <h2>Join the<br><span>squad</span></h2>
+                <p>Create your account in under a minute.</p>
+                <ul class="su-perks">
+                    <li><i class="fa-solid fa-circle-check"></i> Track every order</li>
+                    <li><i class="fa-solid fa-circle-check"></i> Save your wishlist</li>
+                    <li><i class="fa-solid fa-circle-check"></i> Faster checkout</li>
+                </ul>
+            </aside>
+
+            <section class="si-form" aria-labelledby="suTitle">
+                <h1 id="suTitle">Create account</h1>
+                <p class="si-sub">Join us and start shopping.</p>
+
+                <!-- Continue with Google -->
+                <a href="{% provider_login_url 'google' %}" class="su-google">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/>
+                        <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/>
+                        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
+                    </svg>
+                    Continue with Google
+                </a>
+
+                <div class="su-divider">or sign up with email</div>
+
+                {% if form.non_field_errors %}
+                <div class="si-error" role="alert">
+                    <i class="fa-solid fa-circle-exclamation mt-1" aria-hidden="true"></i>
+                    <span>{{ form.non_field_errors.0 }}</span>
+                </div>
+                {% endif %}
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label for="id_first_name" class="si-label">First name</label>
+                            <input type="text" id="id_first_name" name="first_name"
+                                   class="si-input{% if form.first_name.errors %} is-invalid{% endif %}"
+                                   value="{{ form.first_name.value|default:'' }}" autocomplete="given-name" required>
+                            {% if form.first_name.errors %}<div class="su-err">{{ form.first_name.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="id_last_name" class="si-label">Last name</label>
+                            <input type="text" id="id_last_name" name="last_name"
+                                   class="si-input{% if form.last_name.errors %} is-invalid{% endif %}"
+                                   value="{{ form.last_name.value|default:'' }}" autocomplete="family-name" required>
+                            {% if form.last_name.errors %}<div class="su-err">{{ form.last_name.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_username" class="si-label">Username</label>
+                        <input type="text" id="id_username" name="username"
+                               class="si-input{% if form.username.errors %} is-invalid{% endif %}"
+                               value="{{ form.username.value|default:'' }}"
+                               autocomplete="username" autocapitalize="none" required>
+                        {% if form.username.errors %}<div class="su-err">{{ form.username.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_email" class="si-label">Email</label>
+                        <input type="email" id="id_email" name="email"
+                               class="si-input{% if form.email.errors %} is-invalid{% endif %}"
+                               value="{{ form.email.value|default:'' }}" autocomplete="email" required>
+                        {% if form.email.errors %}<div class="su-err">{{ form.email.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="id_password1" class="si-label">Password</label>
+                        <div class="si-pass">
+                            <input type="password" id="id_password1" name="password1"
+                                   class="si-input{% if form.password1.errors %} is-invalid{% endif %}"
+                                   autocomplete="new-password" required>
+                            <button type="button" class="si-eye" data-target="id_password1"
+                                    aria-label="Show password" aria-pressed="false">
+                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="su-meter" id="suMeter" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                        <div class="su-meter-label" id="suMeterLabel">Use 8+ characters with a mix of letters, numbers and symbols.</div>
+                        {% if form.password1.errors %}<div class="su-err">{{ form.password1.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-1">
+                        <label for="id_password2" class="si-label">Confirm password</label>
+                        <div class="si-pass">
+                            <input type="password" id="id_password2" name="password2"
+                                   class="si-input{% if form.password2.errors %} is-invalid{% endif %}"
+                                   autocomplete="new-password" required>
+                            <button type="button" class="si-eye" data-target="id_password2"
+                                    aria-label="Show password" aria-pressed="false">
+                                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        {% if form.password2.errors %}<div class="su-err">{{ form.password2.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="form-check su-terms">
+                        <input class="form-check-input" type="checkbox" name="terms" id="suTerms" required>
+                        <label class="form-check-label" for="suTerms">
+                            I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="si-submit">Create account</button>
+                </form>
+
+                <p class="si-alt">Already have an account? <a href="#">Sign in</a></p>
+            </section>
+
+        </div>
+    </div>
+</main>
+
+<script>
+    // Show / hide password (works for both password fields)
+    document.querySelectorAll('.si-eye').forEach(function (btn) {
+        var input = document.getElementById(btn.dataset.target);
+        if (!input) return;
+        btn.addEventListener('click', function () {
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            btn.querySelector('i').className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+        });
+    });
+
+    // Password strength meter
+    (function () {
+        var input = document.getElementById('id_password1');
+        var meter = document.getElementById('suMeter');
+        var label = document.getElementById('suMeterLabel');
+        var words = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+        if (!input) return;
+
+        input.addEventListener('input', function () {
+            var v = input.value, score = 0;
+            if (v.length >= 8) score++;
+            if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+            if (/\d/.test(v)) score++;
+            if (/[^A-Za-z0-9]/.test(v)) score++;
+            if (!v) score = 0;
+            meter.dataset.level = score;
+            label.textContent = v ? words[score] : 'Use 8+ characters with a mix of letters, numbers and symbols.';
+        });
+    })();
+</script>
+{% endblock %}

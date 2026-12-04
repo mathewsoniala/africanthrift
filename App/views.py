@@ -2,6 +2,13 @@ from django.shortcuts import render,redirect
 from django.urls import reverse
 from django.contrib import messages
 
+from django.contrib.auth import login, logout
+from django.contrib.auth.forms import AuthenticationForm
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from .forms import SignUpForm
+
 PRODUCTS = [
     {"name": "Nike Air Force 1 '07", "category": "Men's Shoes", "price": 115, "rating": 4.8, "reviews": "2.4k", "image": "images/products/Air.png"},
     {"name": "Adidas Superstar", "category": "Men's Shoes", "price": 90, "rating": 4.7, "reviews": "1.8k", "image": "images/products/Addidas.png"},
@@ -10,6 +17,44 @@ PRODUCTS = [
     {"name": "Vans Old Skool", "category": "Unisex Shoes", "price": 70, "rating": 4.7, "reviews": "1.4k", "image": "images/products/mizuno.png"},
 ]
 # Create your views here.
+
+def SignUp(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+
+    form = SignUpForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        login(request, user)          # sign them in straight after registering
+        return redirect('home')
+
+    return render(request, 'signup.html', {"form": form})
+def Signin(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+    form = AuthenticationForm(request, data=request.POST or None)
+
+    if request.method == 'POST' and form.is_valid():
+        login(request, form.get_user())
+        if not request.POST.get('remember'):
+            request.session.set_expiry(0)      # session ends when the browser closes
+
+        # Only follow "next" if it stays on your own site
+        if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(next_url)
+        return redirect('home')
+
+    return render(request, 'signin.html', {'form': form, 'next': next_url})
+
+
+@require_POST
+def Signout(request):
+    logout(request)
+    return redirect('home')
+
 def NavigationBar(request):
     return render(request, 'navbar.html')
 

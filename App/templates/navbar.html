@@ -885,7 +885,7 @@
 
       <div class="profile-foot">
         <a href="#" class="btn-edit">Edit profile</a>
-        <form method="post" action="#" class="m-0">
+        <form method="post" action="{% url 'signout' %}" class="m-0">
           {% csrf_token %}
           <button type="submit" class="btn-out"><i class="fa-solid fa-arrow-right-from-bracket me-1"></i> Sign out</button>
         </form>
@@ -898,8 +898,8 @@
         <div class="profile-avatar" aria-hidden="true"><i class="fa-regular fa-user"></i></div>
         <h5>Welcome</h5>
         <p>Sign in to track orders, save your wishlist, and check out faster.</p>
-        <a href="#" class="btn-edit">Sign in</a>
-        <a href="#" class="btn-alt">Create an account</a>
+        <a href="{% url 'signin' %}" class="btn-edit">Sign in</a>
+          <a href="{% url 'signup' %}" class="btn-edit">Create an account</a>
       </div>
 
       {% endif %}
