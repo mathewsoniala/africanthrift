@@ -1,0 +1,378 @@
+{% extends 'navbar.html' %}
+{% load static l10n %}
+
+{% block body %}
+<style>
+    .co-wrap { background: #f6f6f6; padding: 2.5rem 0 3.5rem; min-height: calc(100vh - 140px); }
+    .co-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 1.5rem; }
+
+    .co-grid[hidden], .co-empty[hidden] { display: none; }
+
+    .co-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; align-items: start; }
+    @media (min-width: 992px) { .co-grid { grid-template-columns: 1.4fr 1fr; } }
+
+    .co-card {
+        background: #fff;
+        border-radius: 1rem;
+        padding: 1.5rem;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.07);
+        margin-bottom: 1.25rem;
+    }
+
+    .co-card h2 {
+        font-size: 0.8rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #555;
+        margin: 0 0 1rem;
+    }
+
+    .co-label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.35rem; }
+
+    .co-input {
+        width: 100%;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid #d5d5d5;
+        border-radius: 0.6rem;
+        font-size: 0.95rem;
+        background: #fff;
+    }
+
+    .co-input:focus {
+        outline: none;
+        border-color: #22b14c;
+        box-shadow: 0 0 0 3px rgba(34, 177, 76, 0.18);
+    }
+
+    textarea.co-input { resize: vertical; }
+
+    .co-err { color: #b3261e; font-size: 0.8rem; margin-top: 0.3rem; }
+
+    .co-alert {
+        display: flex;
+        gap: 0.6rem;
+        align-items: flex-start;
+        background: #fdecea;
+        color: #b3261e;
+        border: 1px solid #f5c6c2;
+        border-radius: 0.6rem;
+        padding: 0.7rem 0.9rem;
+        font-size: 0.88rem;
+        margin-bottom: 1.25rem;
+    }
+
+    /* Payment (M-Pesa is the only method, so it is shown as a fixed card) */
+    .co-pay {
+        display: flex;
+        gap: 0.8rem;
+        align-items: flex-start;
+        border: 1px solid #22b14c;
+        border-radius: 0.7rem;
+        padding: 0.85rem 1rem;
+        background: #f3fbf5;
+    }
+
+    .co-pay i { margin-top: 0.2rem; color: #22b14c; font-size: 1.1rem; }
+    .co-pay strong { display: block; font-size: 0.92rem; }
+    .co-pay small { color: #666; }
+
+    /* Summary */
+    .co-summary { position: static; }
+    @media (min-width: 992px) { .co-summary { position: sticky; top: 96px; } }
+
+    .co-lines { list-style: none; margin: 0 0 1rem; padding: 0; }
+
+    .co-line {
+        display: grid;
+        grid-template-columns: 56px 1fr auto;
+        gap: 0.8rem;
+        align-items: center;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .co-thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: 0.6rem;
+        background: #f4f4f4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        color: #b9b9b9;
+    }
+
+    .co-thumb img { width: 100%; height: 100%; object-fit: contain; }
+
+    .co-name {
+        font-size: 0.88rem;
+        font-weight: 700;
+        margin: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .co-meta { font-size: 0.78rem; color: #777; margin: 2px 0 0; }
+    .co-price { font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
+
+    .co-totals { display: grid; gap: 0.5rem; font-size: 0.92rem; }
+    .co-totals div { display: flex; justify-content: space-between; }
+    .co-totals .co-grand { font-size: 1.1rem; font-weight: 800; padding-top: 0.6rem; border-top: 1px solid #ececec; }
+
+    .co-edit {
+        border: 0;
+        background: none;
+        padding: 0;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #111;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .co-edit:hover { color: #22b14c; }
+
+    .co-submit, .co-btn {
+        display: block;
+        width: 100%;
+        padding: 0.9rem 1rem;
+        border: 1px solid #c4e538;
+        border-radius: 0.6rem;
+        background: #c4e538;
+        color: #101010;
+        font-weight: 800;
+        font-size: 0.95rem;
+        text-align: center;
+        text-decoration: none;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .co-submit:hover, .co-btn:hover { background: #d4f24a; color: #101010; transform: translateY(-1px); }
+    .co-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .co-submit:focus-visible, .co-btn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+    .co-note { font-size: 0.78rem; color: #777; text-align: center; margin: 0.8rem 0 0; }
+
+    .co-empty { text-align: center; background: #fff; border-radius: 1rem; padding: 3.5rem 1.5rem; }
+    .co-empty i { font-size: 3rem; color: #cfcfcf; margin-bottom: 1rem; }
+    .co-empty .co-btn { max-width: 220px; margin: 1.25rem auto 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .co-submit, .co-btn { transition: none; }
+        .co-submit:hover, .co-btn:hover { transform: none; }
+    }
+</style>
+
+<main class="co-wrap">
+    <div class="container px-3">
+        <h1 class="co-title">Checkout</h1>
+
+        <!-- Shown when the cart is empty -->
+        <div class="co-empty" id="coEmpty" hidden>
+            <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+            <h2 class="h5 fw-bold">Your cart is empty</h2>
+            <p class="text-muted mb-0">Add some shoes before you check out.</p>
+            <a href="{% url 'home' %}#products" class="co-btn">Browse shoes</a>
+        </div>
+
+        <div class="co-grid" id="coGrid" hidden>
+
+            <!-- ============ Details form ============ -->
+            <form method="post" id="coForm" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="cart_json" id="coCartJson">
+
+                {% if cart_error or form.non_field_errors %}
+                <div class="co-alert" role="alert">
+                    <i class="fa-solid fa-circle-exclamation mt-1" aria-hidden="true"></i>
+                    <span>{{ cart_error }}{% for e in form.non_field_errors %}{{ e }} {% endfor %}</span>
+                </div>
+                {% endif %}
+
+                <section class="co-card">
+                    <h2>Contact</h2>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="co-label" for="{{ form.full_name.id_for_label }}">Full name</label>
+                            {{ form.full_name }}
+                            {% for e in form.full_name.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="co-label" for="{{ form.email.id_for_label }}">Email</label>
+                            {{ form.email }}
+                            {% for e in form.email.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="co-label" for="{{ form.phone.id_for_label }}">M-Pesa phone number</label>
+                            {{ form.phone }}
+                            {% for e in form.phone.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="co-card">
+                    <h2>Delivery</h2>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="co-label" for="{{ form.address.id_for_label }}">Address</label>
+                            {{ form.address }}
+                            {% for e in form.address.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="co-label" for="{{ form.city.id_for_label }}">Town / city</label>
+                            {{ form.city }}
+                            {% for e in form.city.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="co-label" for="{{ form.county.id_for_label }}">County <span class="text-muted fw-normal">(optional)</span></label>
+                            {{ form.county }}
+                            {% for e in form.county.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="col-12">
+                            <label class="co-label" for="{{ form.notes.id_for_label }}">Delivery notes <span class="text-muted fw-normal">(optional)</span></label>
+                            {{ form.notes }}
+                            {% for e in form.notes.errors %}<div class="co-err">{{ e }}</div>{% endfor %}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="co-card">
+                    <h2>Payment</h2>
+                    <div class="co-pay">
+                        <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+                        <span>
+                            <strong>M-Pesa</strong>
+                            <small>After you place your order, you'll get an M-Pesa prompt on the phone number above. Enter your PIN to pay.</small>
+                        </span>
+                    </div>
+                </section>
+
+                <button type="submit" class="co-submit" id="coSubmit">Place order</button>
+                <p class="co-note">By placing your order you agree to our terms and returns policy.</p>
+            </form>
+
+            <!-- ============ Order summary ============ -->
+            <aside class="co-summary" id="coSummary" data-delivery="{{ delivery_fee|unlocalize }}" aria-label="Order summary">
+                <div class="co-card">
+                    <div class="d-flex justify-content-between align-items-baseline mb-2">
+                        <h2 class="mb-0">Your order</h2>
+                        <button type="button" class="co-edit" data-bs-toggle="modal" data-bs-target="#cartModal">Edit cart</button>
+                    </div>
+
+                    <ul class="co-lines" id="coLines"></ul>
+
+                    <div class="co-totals">
+                        <div><span>Subtotal</span><span id="coSubtotal">0</span></div>
+                        <div><span>Delivery</span><span id="coDelivery">0</span></div>
+                        <div class="co-grand"><span>Total</span><span id="coTotal">0</span></div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+</main>
+
+<template id="coLineTpl">
+    <li class="co-line">
+        <div class="co-thumb">
+            <img alt="" loading="lazy" hidden>
+            <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
+        </div>
+        <div>
+            <p class="co-name"></p>
+            <p class="co-meta"></p>
+        </div>
+        <span class="co-price"></span>
+    </li>
+</template>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var STORAGE_KEY = 'eliteHockeyCart';     // same key the cart drawer uses
+        var CURRENCY = 'KES';
+
+        var emptyEl = document.getElementById('coEmpty');
+        var gridEl = document.getElementById('coGrid');
+        var linesEl = document.getElementById('coLines');
+        var subtotalEl = document.getElementById('coSubtotal');
+        var deliveryEl = document.getElementById('coDelivery');
+        var totalEl = document.getElementById('coTotal');
+        var cartJson = document.getElementById('coCartJson');
+        var form = document.getElementById('coForm');
+        var submitBtn = document.getElementById('coSubmit');
+        var tpl = document.getElementById('coLineTpl');
+
+        var delivery = Number(document.getElementById('coSummary').dataset.delivery) || 0;
+        var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
+
+        function load() {
+            try {
+                var data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+                return Array.isArray(data) ? data : [];
+            } catch (e) { return []; }
+        }
+
+        function render() {
+            var items = load();
+            linesEl.replaceChildren();
+
+            var subtotal = 0;
+            items.forEach(function (it) {
+                var qty = Number(it.qty) || 1;
+                var price = Number(it.price) || 0;
+                subtotal += price * qty;
+
+                var row = tpl.content.firstElementChild.cloneNode(true);
+                var img = row.querySelector('img');
+                var icon = row.querySelector('.co-thumb i');
+                if (it.image) {
+                    img.src = it.image;
+                    img.hidden = false;
+                    icon.hidden = true;
+                    img.addEventListener('error', function () { img.hidden = true; icon.hidden = false; });
+                }
+
+                row.querySelector('.co-name').textContent = it.name;
+                row.querySelector('.co-meta').textContent =
+                    (it.size ? 'Size: ' + it.size + '  |  ' : '') + 'Qty: ' + qty;
+                row.querySelector('.co-price').textContent = money.format(price * qty);
+                linesEl.appendChild(row);
+            });
+
+            var has = items.length > 0;
+            emptyEl.hidden = has;
+            gridEl.hidden = !has;
+
+            subtotalEl.textContent = money.format(subtotal);
+            deliveryEl.textContent = delivery > 0 ? money.format(delivery) : 'Free';
+            totalEl.textContent = money.format(subtotal + delivery);
+
+            // Only ids, sizes and quantities go to the server. Prices are looked up there.
+            cartJson.value = JSON.stringify(items.map(function (it) {
+                return { id: it.id, size: it.size || '', qty: it.qty };
+            }));
+        }
+
+        render();
+
+        // Refresh the summary after the cart drawer is edited and closed
+        var cartModal = document.getElementById('cartModal');
+        if (cartModal) cartModal.addEventListener('hidden.bs.modal', render);
+
+        // Keep several open tabs in sync
+        window.addEventListener('storage', function (e) { if (e.key === STORAGE_KEY) render(); });
+
+        // Re-read the cart right before sending, and block double submits
+        form.addEventListener('submit', function () {
+            render();
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Placing order...';
+        });
+    });
+</script>
+{% endblock %}

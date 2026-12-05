@@ -40,7 +40,13 @@ urlpatterns = [
     path('customer_care/', CustomerCare, name='customer_care'),
     path('search/', search, name='search'),
     path('search/suggest/', search_suggest, name='search_suggest'),
-]
+    path('checkout/', Checkout, name='checkout'),
+    path('order/<str:reference>/', OrderConfirmation, name='order_confirmation'),
+    path('order/<str:reference>/receipt/', OrderReceipt, name='order_receipt'),
+    path('order/<str:reference>/pay/', OrderPay, name='order_pay'),
+    path('order/<str:reference>/payment-status/', OrderPaymentStatus, name='order_payment_status'),
+    path('payments/callback/<str:secret>/', MpesaCallback, name='mpesa_callback'),
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

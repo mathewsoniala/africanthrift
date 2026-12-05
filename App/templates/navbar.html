@@ -957,8 +957,12 @@
                 </div>
                 <p class="cart-note">Shipping and taxes are calculated at checkout.</p>
                 {# Point this at your checkout page, e.g. href="{% url 'checkout' %}" once that route exists #}
-                <a href="#" class="btn-checkout" id="cartCheckout">Checkout</a>
-                <button type="button" class="btn-continue" data-bs-dismiss="modal">Continue shopping</button>
+                <a href="{% url 'checkout'%}" class="btn-checkout" id="cartCheckout">Checkout</a>
+                <button type="button" class="btn-continue" data-bs-dismiss="modal">
+                    <a href="#products">
+                    Continue shopping
+                        </a>
+                </button>
             </div>
 
         </div>

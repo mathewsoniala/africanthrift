@@ -1,8 +1,13 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
+
+from django.urls import reverse
+from django.utils.crypto import get_random_string
+from django.utils.text import slugify
 
 phone_validator = RegexValidator(
     regex=r'^\+?[0-9\s\-]{9,15}$',
@@ -190,3 +195,164 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+class Brand(models.Model):
+        name = models.CharField(max_length=60, unique=True)
+        slug = models.SlugField(max_length=70, unique=True, blank=True)
+        logo = models.ImageField(
+            upload_to='brands/', blank=True,
+            help_text="Transparent PNG, about 300x112 px. If empty, the brand name is shown as text.",
+        )
+        display_order = models.PositiveSmallIntegerField(
+            default=0, help_text="Lower numbers appear first in the strip.",
+        )
+        is_active = models.BooleanField(default=True, help_text="Untick to hide it without deleting.")
+        created_at = models.DateTimeField(auto_now_add=True)
+
+        class Meta:
+            ordering = ['display_order', 'name']
+
+        def __str__(self):
+            return self.name
+
+        def save(self, *args, **kwargs):
+            if not self.slug:
+                self.slug = slugify(self.name)
+            super().save(*args, **kwargs)
+
+        def get_absolute_url(self):
+            # Scrolls to the products section; becomes a real brand filter once products have a brand
+            return f"{reverse('home')}?brand={self.slug}#products"
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(max_length=90, unique=True, blank=True)
+    image = models.ImageField(upload_to='categories/', blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first.")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    objects = ProductManager()                      # live categories only
+    all_objects = ProductQuerySet.as_manager()      # everything, including deleted
+
+    class Meta:
+        ordering = ['sort_order', 'name']
+        verbose_name_plural = 'categories'
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.deleted_at = None                  # new records are never "deleted"
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        self.deleted_at = timezone.now()
+        self.save(update_fields=['deleted_at', 'updated_at'])
+
+    def restore(self):
+        self.deleted_at = None
+        self.save(update_fields=['deleted_at', 'updated_at'])
+
+    def __str__(self):
+        return self.name
+
+
+class Order(models.Model):
+        class Status(models.TextChoices):
+            PENDING = 'pending', 'Pending'
+            PAID = 'paid', 'Paid'
+            PROCESSING = 'processing', 'Processing'
+            SHIPPED = 'shipped', 'Shipped'
+            DELIVERED = 'delivered', 'Delivered'
+            CANCELLED = 'cancelled', 'Cancelled'
+
+        class PaymentMethod(models.TextChoices):
+            MPESA = 'mpesa', 'M-Pesa'
+
+        reference = models.CharField(max_length=12, unique=True, editable=False)
+        user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name='orders')
+
+        full_name = models.CharField(max_length=150)
+        email = models.EmailField()
+        phone = models.CharField(max_length=20, validators=[phone_validator])
+        address = models.CharField(max_length=255)
+        city = models.CharField(max_length=100)
+        county = models.CharField(max_length=100, blank=True)
+        notes = models.TextField(blank=True)
+
+        payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices,
+                                          default=PaymentMethod.MPESA)
+        status = models.CharField(max_length=12, choices=Status.choices,
+                                  default=Status.PENDING, db_index=True)
+
+        subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+        delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+        total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+        # ---------- M-Pesa payment tracking ----------
+        mpesa_checkout_request_id = models.CharField(max_length=100, blank=True, db_index=True)
+        mpesa_merchant_request_id = models.CharField(max_length=100, blank=True)
+        mpesa_receipt = models.CharField(max_length=30, blank=True)
+        payment_result_code = models.IntegerField(null=True, blank=True)  # 0 = success
+        payment_result_desc = models.CharField(max_length=255, blank=True)
+        paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+        paid_at = models.DateTimeField(null=True, blank=True)
+
+        created_at = models.DateTimeField(auto_now_add=True)
+        updated_at = models.DateTimeField(auto_now=True)
+
+        class Meta:
+            ordering = ['-created_at']
+            constraints = [
+                models.UniqueConstraint(
+                    fields=['mpesa_receipt'],
+                    condition=~models.Q(mpesa_receipt=''),
+                    name='unique_mpesa_receipt_when_set',
+                ),
+            ]
+
+        def save(self, *args, **kwargs):
+            if not self.reference:
+                self.reference = 'EH-' + get_random_string(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')
+            # Marking an order Paid (in the admin, say) always stamps the time
+            if self.status == self.Status.PAID and not self.paid_at:
+                self.paid_at = timezone.now()
+            super().save(*args, **kwargs)
+
+        @property
+        def is_paid(self):
+            return self.paid_at is not None
+
+        @property
+        def payment_state(self):
+            """'paid', 'failed', 'waiting' (prompt sent, no answer yet) or 'unpaid' (no prompt sent)."""
+            if self.is_paid:
+                return 'paid'
+            if self.payment_result_code not in (None, 0):
+                return 'failed'
+            return 'waiting' if self.mpesa_checkout_request_id else 'unpaid'
+
+class OrderItem(models.Model):
+        order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
+        product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='order_items')
+        # Copied at purchase time, so later edits to the product never change old orders
+        product_name = models.CharField(max_length=150)
+        unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+        size = models.CharField(max_length=100, blank=True)
+        quantity = models.PositiveIntegerField(default=1)
+
+        @property
+        def line_total(self):
+            return self.unit_price * self.quantity
+
+        def __str__(self):
+            return f"{self.quantity} x {self.product_name}"

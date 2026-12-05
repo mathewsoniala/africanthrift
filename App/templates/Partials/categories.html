@@ -1,4 +1,4 @@
-{% load static %}
+
 
 <style>
     .cat-section {
@@ -116,84 +116,27 @@
 
         {# Put each picture in static/images/categories/ (running.png, lifestyle.png, ...). A placeholder icon shows until the file exists. #}
         <ul class="cat-list">
-
+            {% for c in categories %}
             <li>
-                <a href="#" class="cat-card">
+                <a href="{% url 'home' %}?category={{ c.slug }}#products" class="cat-card"
+                   {% if active_category and active_category.pk == c.pk %}
+                   aria-current="true"
+                   {% endif %}>
                     <span class="cat-img">
-                        <img src="{% static 'images/categories/running.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                        {% if c.image %}
+                            <img src="{{ c.image.url }}" alt="" width="140" height="96" loading="lazy"
+                                 onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                            <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                        {% else %}
+                            <i class="fa-solid fa-shoe-prints cat-placeholder" aria-hidden="true"></i>
+                        {% endif %}
                     </span>
-                    <span class="cat-label">Running</span>
+                    <span class="cat-label">{{ c.name }}</span>
                 </a>
             </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/lifestyle.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Lifestyle</span>
-                </a>
-            </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/basketball.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Basketball</span>
-                </a>
-            </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/training.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Training</span>
-                </a>
-            </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/sneakers.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Sneakers</span>
-                </a>
-            </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/slides.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Slides</span>
-                </a>
-            </li>
-
-            <li>
-                <a href="#" class="cat-card">
-                    <span class="cat-img">
-                        <img src="{% static 'images/categories/boots.png' %}" alt="" width="140" height="96"
-                             onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                        <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
-                    </span>
-                    <span class="cat-label">Boots</span>
-                </a>
-            </li>
-
+            {% empty %}
+            <li class="text-muted small">No categories yet.</li>
+            {% endfor %}
         </ul>
     </div>
 </section>

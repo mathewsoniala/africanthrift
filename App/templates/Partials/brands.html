@@ -1,15 +1,17 @@
 {% load static %}
+{# Expects from the view: "brands" (Brand.objects.filter(is_active=True)) and optionally "active_brand". Renders nothing if there are no brands. #}
 
+{% if brands %}
 <style>
     .brands-section {
         border-bottom: 1px solid #ececec;
         max-width: 1200px;
         margin: 1rem auto;
         padding: 1.75rem 0 2rem;
-        font-family:system-ui,sans-serif;
+        font-family: system-ui, sans-serif;
     }
 
-    /* Heading row: "TOP BRANDS" left, "View all" right */
+    /* Heading row: "TOP BRANDS" left, link right */
     .brands-head {
         display: flex;
         justify-content: space-between;
@@ -27,12 +29,12 @@
     }
 
     .brands-viewall {
-        font-size: 0.8rem;
+        font-size: 0.9rem;
         color: #111;
         text-decoration: none;
     }
 
-    .brands-viewall:hover { color: #22b14c; text-decoration: underline; }
+    .brands-viewall:hover { color: #22b14c; text-decoration: underline;}
 
     /* Scrolling strip */
     .brands-wrap { position: relative; }
@@ -54,6 +56,7 @@
 
     /* Each brand cell: 1/7 of the width on desktop, never narrower than 160px */
     .brand-item {
+        position: relative;
         flex: 0 0 calc(100% / 7);
         min-width: 160px;
         height: 88px;
@@ -69,7 +72,7 @@
 
     .brand-item:hover { transform: translateY(-3px); }
 
-    /* Every logo file is the same 300x112 canvas, so one fixed box gives equal sizes */
+    /* Every logo is the same 300x112 canvas, so one fixed box gives equal sizes */
     .brand-item img {
         display: block;
         width: 100%;
@@ -81,14 +84,29 @@
         transition: filter 0.2s ease, opacity 0.2s ease;
     }
 
-    /* Brand colours appear on hover (Reebok, Grays) */
+    /* Brand colours appear on hover (Reebok, Grays) and for the selected brand */
     .brand-item:hover img,
-    .brand-item:focus-visible img {
+    .brand-item:focus-visible img,
+    .brand-item.is-active img {
         filter: none;
         opacity: 1;
     }
 
-    /* Text shown only if a logo file is missing */
+    /* Selected brand: green bar underneath */
+    .brand-item.is-active::after {
+        content: "";
+        position: absolute;
+        left: 25%;
+        right: 25%;
+        bottom: 6px;
+        height: 3px;
+        border-radius: 2px;
+        background: #22b14c;
+    }
+
+    .brand-item:focus-visible { outline: 2px solid #22b14c; outline-offset: -2px; }
+
+    /* Brand name as text: used when a brand has no logo, or the logo fails to load */
     .brand-name {
         font-weight: 800;
         font-size: 1rem;
@@ -133,7 +151,11 @@
 
         <div class="brands-head">
             <h2 class="brands-title" id="brandsTitle">Top Brands</h2>
-            <a href="#" class="brands-viewall">View all</a>
+            {% if active_brand %}
+                <a href="{% url 'home' %}#products" class="brands-viewall fw-bolder">Clear filter ({{ active_brand.name }})</a>
+            {% else %}
+                <a href="#products" class="brands-viewall">View all products</a>
+            {% endif %}
         </div>
 
         <div class="brands-wrap">
@@ -144,73 +166,22 @@
             {# tabindex="0" lets keyboard users scroll the strip with the arrow keys #}
             <div class="brands-scroller" id="brandsScroller" tabindex="0" role="list" aria-label="Brands">
 
-                {# Logo files live in static/images/brands/. If one is missing, the brand name shows as text instead. #}
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/nike.png' %}" alt="Nike" width="150" height="56"
+                {% for b in brands %}
+                <a href="{{ b.get_absolute_url }}"
+                   class="brand-item{% if active_brand and active_brand.pk == b.pk %} is-active{% endif %}"
+                   role="listitem"
+                   {% if active_brand and active_brand.pk == b.pk %}
+                   aria-current="true"
+                   {% endif %}>
+                    {% if b.logo %}
+                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="150" height="56" loading="lazy"
                          onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Nike</span>
+                    <span class="brand-name" hidden>{{ b.name }}</span>
+                    {% else %}
+                    <span class="brand-name">{{ b.name }}</span>
+                    {% endif %}
                 </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/adidas.png' %}" alt="Adidas" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Adidas</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/puma.png' %}" alt="Puma" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Puma</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/asics.png' %}" alt="ASICS" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>ASICS</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/under-armour.png' %}" alt="Under Armour" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Under Armour</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/mizuno.png' %}" alt="Mizuno" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Mizuno</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/grays.png' %}" alt="Grays" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Grays</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/kookaburra.png' %}" alt="Kookaburra" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Kookaburra</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/y1.png' %}" alt="Y1" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Y1</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/new-balance.png' %}" alt="New Balance" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>New Balance</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/converse.png' %}" alt="Converse" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Converse</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/vans.png' %}" alt="Vans" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Vans</span>
-                </a>
-                <a href="#" class="brand-item" role="listitem">
-                    <img src="{% static 'images/brands/reebok.png' %}" alt="Reebok" width="150" height="56"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>Reebok</span>
-                </a>
-
+                {% endfor %}
 
             </div>
 
@@ -248,5 +219,13 @@
         scroller.addEventListener('scroll', update, { passive: true });
         window.addEventListener('resize', update);
         update();
+
+        // Bring the selected brand into view in the strip
+        var active = scroller.querySelector('.is-active');
+        if (active) {
+            scroller.scrollLeft = Math.max(0, active.offsetLeft - scroller.clientWidth / 2 + active.clientWidth / 2);
+            update();
+        }
     })();
 </script>
+{% endif %}

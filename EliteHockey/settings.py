@@ -174,3 +174,14 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# ---------- M-Pesa (Daraja) ----------
+MPESA = {
+    'ENV': os.environ.get('MPESA_ENV', 'sandbox'),            # 'sandbox' or 'production'
+    'CONSUMER_KEY': os.environ.get('MPESA_CONSUMER_KEY', ''),
+    'CONSUMER_SECRET': os.environ.get('MPESA_CONSUMER_SECRET', ''),
+    'SHORTCODE': os.environ.get('MPESA_SHORTCODE', ''),
+    'PASSKEY': os.environ.get('MPESA_PASSKEY', ''),
+    'CALLBACK_URL': os.environ.get('MPESA_CALLBACK_URL', ''),
+    'CALLBACK_SECRET': os.environ.get('MPESA_CALLBACK_SECRET', ''),
+}

@@ -1,0 +1,228 @@
+{% extends 'navbar.html' %}
+{% load l10n %}
+
+{% block body %}
+<style>
+    .op-wrap { background: #f6f6f6; padding: 2.5rem 0 3.5rem; min-height: calc(100vh - 140px); }
+
+    .op-card {
+        max-width: 520px;
+        margin: 0 auto;
+        background: #fff;
+        border-radius: 1.25rem;
+        padding: 2.25rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+    }
+
+    .op-card h1 { font-size: 1.4rem; font-weight: 800; margin: 0 0 0.5rem; }
+    .op-sub { color: #555; margin: 0 0 1.25rem; }
+
+    .op-icon {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        font-size: 1.7rem;
+    }
+
+    .op-icon.is-failed { background: #fdecea; color: #b3261e; }
+
+    .op-spin {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 1.25rem;
+        border: 5px solid #e3e8cf;
+        border-top-color: #22b14c;
+        border-radius: 50%;
+        animation: op-turn 0.9s linear infinite;
+    }
+
+    @keyframes op-turn { to { transform: rotate(360deg); } }
+
+    .op-alert {
+        background: #fdecea;
+        color: #b3261e;
+        border: 1px solid #f5c6c2;
+        border-radius: 0.6rem;
+        padding: 0.7rem 0.9rem;
+        font-size: 0.88rem;
+        margin-bottom: 1.25rem;
+        text-align: left;
+    }
+
+    .op-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        background: #f7f9ec;
+        border-radius: 0.7rem;
+        padding: 0.8rem 1rem;
+        font-size: 0.9rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .op-retry { text-align: left; margin-top: 0.5rem; }
+    .op-retry label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.35rem; }
+
+    .op-input {
+        width: 100%;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid #d5d5d5;
+        border-radius: 0.6rem;
+        font-size: 0.95rem;
+        margin-bottom: 0.8rem;
+    }
+
+    .op-input:focus {
+        outline: none;
+        border-color: #22b14c;
+        box-shadow: 0 0 0 3px rgba(34, 177, 76, 0.18);
+    }
+
+    .op-btn {
+        display: block;
+        width: 100%;
+        padding: 0.85rem 1rem;
+        border: 1px solid #c4e538;
+        border-radius: 0.6rem;
+        background: #c4e538;
+        color: #101010;
+        font-weight: 800;
+        transition: background-color 0.2s ease;
+    }
+
+    .op-btn:hover { background: #d4f24a; }
+    .op-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .op-btn:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+    .op-link {
+        border: 0;
+        background: none;
+        padding: 0;
+        margin-top: 0.5rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #111;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .op-link:hover { color: #22b14c; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .op-spin { animation: none; }
+        .op-btn { transition: none; }
+    }
+</style>
+
+<main class="op-wrap">
+    <div class="container px-3">
+        <div class="op-card" id="opCard" data-state="{{ state }}"
+             data-status-url="{% url 'order_payment_status' order.reference %}"
+             data-done-url="{% url 'order_confirmation' order.reference %}">
+
+            {% if state == 'waiting' %}
+                <div class="op-spin" id="opSpin" aria-hidden="true"></div>
+                <h1 id="opHeading">Check your phone</h1>
+                <p class="op-sub" id="opText">
+                    We've sent an M-Pesa prompt to <strong>{{ order.phone }}</strong>.
+                    Enter your M-Pesa PIN to pay <strong>KES {{ order.total|floatformat:"0g" }}</strong>.
+                </p>
+            {% elif state == 'failed' %}
+                <div class="op-icon is-failed" aria-hidden="true"><i class="fa-solid fa-xmark"></i></div>
+                <h1>Payment didn't go through</h1>
+                <p class="op-sub">{{ order.payment_result_desc|default:"The payment was cancelled or failed." }}</p>
+            {% else %}
+                <div class="op-icon is-failed" aria-hidden="true"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <h1>We couldn't send the prompt</h1>
+                <p class="op-sub">Your order is saved. Check your number below and try again.</p>
+            {% endif %}
+
+            {% if error %}
+                <div class="op-alert" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <div class="op-meta">
+                <span>Order <strong>{{ order.reference }}</strong></span>
+                <span><strong>KES {{ order.total|floatformat:"0g" }}</strong></span>
+            </div>
+
+            <div class="op-retry" id="opRetry"{% if state == 'waiting' %} hidden{% endif %}>
+                <form method="post" action="{% url 'order_pay' order.reference %}" id="opForm">
+                    {% csrf_token %}
+                    <label for="opPhone">M-Pesa phone number</label>
+                    <input type="tel" id="opPhone" name="phone" class="op-input"
+                           value="{{ order.phone }}" inputmode="tel" autocomplete="tel" required>
+                    <button type="submit" class="op-btn" id="opSend">
+                        Send M-Pesa prompt{% if state != 'unpaid' %} again{% endif %}
+                    </button>
+                </form>
+            </div>
+
+            {% if state == 'waiting' %}
+                <button type="button" class="op-link" id="opShowRetry">Didn't get a prompt?</button>
+            {% endif %}
+        </div>
+    </div>
+</main>
+
+<script>
+    (function () {
+        // The order exists now, so empty the cart. This runs before the navbar's own
+        // script reads the cart, so the badge and drawer start out empty.
+        try { localStorage.removeItem('eliteHockeyCart'); } catch (e) { /* storage unavailable */ }
+
+        var card = document.getElementById('opCard');
+        var retry = document.getElementById('opRetry');
+        var showRetry = document.getElementById('opShowRetry');
+        var form = document.getElementById('opForm');
+        var sendBtn = document.getElementById('opSend');
+
+        if (showRetry) {
+            showRetry.addEventListener('click', function () {
+                retry.hidden = false;
+                showRetry.hidden = true;
+            });
+        }
+
+        form.addEventListener('submit', function () {
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+        });
+
+        if (card.dataset.state !== 'waiting') return;
+
+        // Ask the server every 3 seconds whether the payment has gone through
+        var polls = 0;
+        var MAX_POLLS = 40;                       // about 2 minutes
+
+        var timer = setInterval(function () {
+            polls++;
+            fetch(card.dataset.statusUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.state === 'paid') {
+                        clearInterval(timer);
+                        window.location.href = card.dataset.doneUrl;
+                    } else if (data.state === 'failed') {
+                        clearInterval(timer);
+                        window.location.reload();      // the page redraws in its "failed" state
+                    } else if (polls >= MAX_POLLS) {
+                        clearInterval(timer);
+                        document.getElementById('opSpin').hidden = true;
+                        document.getElementById('opHeading').textContent = 'Still waiting for payment';
+                        document.getElementById('opText').textContent =
+                            "We haven't received your payment yet. If you didn't get a prompt, send it again below.";
+                        retry.hidden = false;
+                        if (showRetry) showRetry.hidden = true;
+                    }
+                })
+                .catch(function () { /* network blip: try again on the next tick */ });
+        }, 3000);
+    })();
+</script>
+{% endblock %}
