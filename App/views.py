@@ -1,4 +1,4 @@
-from django.shortcuts import render,redirect
+from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.contrib import messages
 
@@ -7,17 +7,14 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from django.db.models import Q
+from django.http import JsonResponse
+
+from .models import Product
 from .forms import SignUpForm
 
-PRODUCTS = [
-    {"name": "Nike Air Force 1 '07", "category": "Men's Shoes", "price": 115, "rating": 4.8, "reviews": "2.4k", "image": "images/products/Air.png"},
-    {"name": "Adidas Superstar", "category": "Men's Shoes", "price": 90, "rating": 4.7, "reviews": "1.8k", "image": "images/products/Addidas.png"},
-    {"name": "Air Jordan 1 Mid", "category": "Men's Shoes", "price": 140, "rating": 4.9, "reviews": "3.2k", "image": "images/products/hoka.png"},
-    {"name": "New Balance 530", "category": "Unisex Shoes", "price": 120, "rating": 4.6, "reviews": "980", "image": "images/products/brooks.png"},
-    {"name": "Vans Old Skool", "category": "Unisex Shoes", "price": 70, "rating": 4.7, "reviews": "1.4k", "image": "images/products/mizuno.png"},
-]
-# Create your views here.
 
+# ---------- Auth ----------
 def SignUp(request):
     if request.user.is_authenticated:
         return redirect('home')
@@ -25,10 +22,13 @@ def SignUp(request):
     form = SignUpForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
-        login(request, user)          # sign them in straight after registering
+        # backend is required because two auth backends are configured (Django + allauth)
+        login(request, user, backend='django.contrib.auth.backends.ModelBackend')
         return redirect('home')
 
     return render(request, 'signup.html', {"form": form})
+
+
 def Signin(request):
     if request.user.is_authenticated:
         return redirect('home')
@@ -55,32 +55,78 @@ def Signout(request):
     logout(request)
     return redirect('home')
 
+
+# ---------- Search ----------
+def _search_products(q):
+    """Every word must match at least one field, so 'nike 42' works."""
+    products = Product.objects.all()
+    for term in q.split():
+        products = products.filter(
+            Q(name__icontains=term) |
+            Q(brand__icontains=term) |
+            Q(category__icontains=term) |
+            Q(sizes__icontains=term)
+        )
+    return products
+
+
+def search(request):
+    q = request.GET.get('q', '').strip()
+    products = _search_products(q) if q else Product.objects.none()
+    return render(request, 'search_results.html', {
+        'query': q,
+        'products': products,
+        'count': products.count(),
+    })
+
+
+def search_suggest(request):
+    q = request.GET.get('q', '').strip()
+    if len(q) < 2:
+        return JsonResponse({'results': []})
+    results = [
+        {'name': p.name, 'price': str(p.price),
+         'image': p.image.url if p.image else ''}
+        for p in _search_products(q)[:6]
+    ]
+    return JsonResponse({'results': results})
+
+
+# ---------- Pages ----------
 def NavigationBar(request):
     return render(request, 'navbar.html')
 
+
 def Home(request):
-    return render(request, 'home.html',  {"products": PRODUCTS})
+    products = Product.objects.all()[:8]        # newest 8 for the featured grid
+    return render(request, 'home.html', {"products": products})
+
+
+def Products(request):
+    return render(request, 'products.html', {"products": Product.objects.all()})
+
 
 def Brands(request):
     return render(request, 'brands.html')
 
+
 def Categories(request):
     return render(request, 'categories.html')
+
 
 def New_Arrivals(request):
     return render(request, 'new_arrivals.html')
 
-from django.shortcuts import render
-
-def Products(request):
-    return render(request, 'products.html', {"products": PRODUCTS})
 
 def Badges(request):
     return render(request, 'badges.html')
 
+
 def Footer(request):
     return render(request, 'footer.html')
 
+
+# ---------- Company / About ----------
 JOBS = [
     {"title": "Store Associate", "type": "Full-time", "location": "On-site", "desc": "Help customers find the right fit and keep the shop floor tidy."},
     {"title": "Customer Support Agent", "type": "Full-time", "location": "Remote", "desc": "Answer orders and returns questions by email and chat."},
@@ -118,6 +164,8 @@ def About(request):
         "stores": STORES,
     })
 
+
+# ---------- Customer care ----------
 CUSTOMER_CARE_FAQS = [
     {"q": "How long does delivery take?", "a": "Standard delivery takes 3-5 business days. Express delivery takes 1-2 business days."},
     {"q": "Can I change or cancel my order?", "a": "Yes, within 1 hour of placing it. Contact us as soon as possible and we'll help."},
@@ -141,4 +189,3 @@ def CustomerCare(request):
         "faqs": CUSTOMER_CARE_FAQS,
         "sizes": SIZE_GUIDE,
     })
-

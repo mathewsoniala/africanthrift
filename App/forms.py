@@ -1,19 +1,21 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.models import User
+
+from .models import User
 
 
 class SignUpForm(UserCreationForm):
-    first_name = forms.CharField(max_length=150)
-    last_name = forms.CharField(max_length=150)
-    email = forms.EmailField()
+    role = forms.ChoiceField(
+        choices=[(User.Role.CUSTOMER, 'Customer'), (User.Role.SELLER, 'Seller')],
+        initial=User.Role.CUSTOMER,
+    )
 
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "username", "email")
+        fields = ('first_name', 'last_name', 'username', 'email', 'phone', 'role', 'business_name')
 
-    def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("An account with this email already exists.")
-        return email
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('role') == User.Role.SELLER and not cleaned.get('business_name'):
+            self.add_error('business_name', 'Business name is required for sellers.')
+        return cleaned

@@ -17,6 +17,10 @@
             --solex-border: #e3e3e3;
             --nav-offset: 76px; /* distance from top of screen to modal; adjust to your navbar height */
         }
+        *:focus, *:focus-visible, *:active {
+            outline: none !important;
+            box-shadow: none !important;
+        }
 
         body {
             font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
@@ -791,10 +795,13 @@
                 <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#categories">Equipments</a></li>
             </ul>
 
-            <form class="solex-search me-lg-3" role="search" action="#" method="get">
+            <form class="solex-search me-lg-3" role="search" action="{% url 'search' %}" method="get" id="solexSearchForm" autocomplete="off">
                 <label for="solexSearch" class="visually-hidden">Search sneakers</label>
-                <input type="search" id="solexSearch" name="q" placeholder="Search by name, size, brand...">
+                <input type="search" id="solexSearch" name="q"
+                       value="{{ query|default:'' }}"
+                       placeholder="Search by name, size, brand...">
                 <button type="submit" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+                <div class="search-suggest" id="searchSuggest" hidden></div>
             </form>
         </div>
 

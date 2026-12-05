@@ -1,0 +1,29 @@
+[33mcommit c492cfa09c89d9c318d0a000ea9aa53fb4a44937[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: oniala <mathewsonialaodoyo@gmail.com>
+Date:   Sat Dec 5 10:47:06 2026 +0300
+
+    Create user, product models for testing
+
+[33mcommit 9aa9b3a1712b433736c97d1b3e156e70fe386cf0[m
+Author: oniala <mathewsonialaodoyo@gmail.com>
+Date:   Sat Dec 5 10:34:06 2026 +0300
+
+    Create user, product models for testing
+
+[33mcommit 954ffc773a0523b33543470a480d0b6cf9a42e25[m[33m ([m[1;31morigin/main[m[33m)[m
+Author: oniala <mathewsonialaodoyo@gmail.com>
+Date:   Fri Dec 4 17:01:44 2026 +0300
+
+    Created sign and sign up page
+
+[33mcommit 79f6f2cd41458c7d1ae2df4631b4144c3fef6691[m
+Author: oniala <mathewsonialaodoyo@gmail.com>
+Date:   Fri Dec 4 14:37:31 2026 +0300
+
+    added Customer_care page
+
+[33mcommit 9d7712f556d6685f7be25774f203ca837072fb89[m
+Author: oniala <mathewsonialaodoyo@gmail.com>
+Date:   Fri Dec 4 14:24:04 2026 +0300
+
+    first commit
