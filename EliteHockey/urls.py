@@ -46,6 +46,11 @@ urlpatterns = [
     path('order/<str:reference>/pay/', OrderPay, name='order_pay'),
     path('order/<str:reference>/payment-status/', OrderPaymentStatus, name='order_payment_status'),
     path('payments/callback/<str:secret>/', MpesaCallback, name='mpesa_callback'),
+    path('api/availability/', ProductAvailability, name='product_availability'),
+    path('orders/',    MyOrders,    name='my_orders'),
+    path('wishlist/',  MyWishlist,  name='my_wishlist'),
+    path('addresses/', MyAddresses, name='my_addresses'),
+    path('payments/',  MyPayments,  name='my_payments'),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 if settings.DEBUG:

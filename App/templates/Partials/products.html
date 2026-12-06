@@ -1,9 +1,24 @@
 {% load l10n %}
 {# Needs the cart and wishlist partials included in navbar.html. Expects a "products" queryset from the view. #}
 {# Sizes are set by the seller in the admin as a comma-separated string, e.g. "40,41,42". Customers cannot change them. #}
-{# Product model needs: name, category, price, rating, reviews_count, description, image, and the size_list property. #}
+{# Product model needs: name, category, price, rating, reviews_count, description, image, size_list and is_on_hold. #}
+{# Sold pairs disappear by themselves: the page asks /api/availability/ every 30 seconds (see AVAILABILITY_URL below). #}
 
 <style>
+    /* ---------- Colours: change the look of everything from here ---------- */
+    .pf-section,
+    #quickViewModal {
+        --pf-ink: #1f2a37;          /* main text */
+        --pf-muted: #6b7a8c;        /* secondary text */
+        --pf-line: #e6ebf1;         /* borders and dividers */
+        --pf-soft: #f3f6fa;         /* soft backgrounds */
+        --pf-soft-2: #e8eef5;       /* slightly deeper soft background */
+        --pf-accent: #3f6f95;       /* steel blue, used for key actions */
+        --pf-accent-dark: #345d7e;
+        --pf-star: #e0a93b;
+        --pf-hold: #b7791f;         /* "payment in progress" badge */
+    }
+
     .pf-section {
         max-width: 1200px;
         margin: 1rem auto;
@@ -17,16 +32,16 @@
         justify-content: space-between;
         align-items: center;
         gap: 1rem;
-        margin-bottom: 1rem;
+        margin-bottom: 1.1rem;
     }
 
     .pf-title {
         margin: 0;
-        font-size: 0.95rem;
+        font-size: 1rem;
         font-weight: 700;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #111;
+        color: var(--pf-ink);
     }
 
     .pf-viewall {
@@ -34,10 +49,12 @@
         background: none;
         padding: 0;
         font-size: 0.85rem;
-        color: #111;
+        font-weight: 600;
+        color: var(--pf-accent);
     }
 
-    .pf-viewall:hover { color: #22b14c; text-decoration: underline; }
+    .pf-viewall:hover { color: var(--pf-accent-dark); text-decoration: underline; }
+    .pf-viewall:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 3px; border-radius: 4px; }
 
     .pf-tools {
         display: flex;
@@ -51,48 +68,112 @@
     .pf-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
     .pf-chip {
-        border: 1px solid #dcdcdc;
+        border: 1px solid var(--pf-line);
         background: #fff;
-        color: #111;
+        color: var(--pf-muted);
         font-size: 0.82rem;
         font-weight: 600;
-        padding: 0.35rem 0.9rem;
+        padding: 0.38rem 1rem;
         border-radius: 50rem;
         transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     }
 
-    .pf-chip:hover { border-color: #111; }
-    .pf-chip[aria-pressed="true"] { background: #111; border-color: #111; color: #fff; }
+    .pf-chip:hover { border-color: #c5d0dc; color: var(--pf-ink); }
+    .pf-chip:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+    .pf-chip[aria-pressed="true"] { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
 
-    .pf-sort { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: #555; }
-    .pf-sort select { border: 1px solid #dcdcdc; border-radius: 0.5rem; padding: 0.3rem 0.5rem; font-size: 0.82rem; background: #fff; }
+    .pf-sort { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--pf-muted); }
+    .pf-sort select {
+        border: 1px solid var(--pf-line);
+        border-radius: 0.6rem;
+        padding: 0.38rem 0.7rem;
+        font-size: 0.82rem;
+        color: var(--pf-ink);
+        background: #fff;
+    }
+    .pf-sort select:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 
-    .pf-count { font-size: 0.8rem; color: #777; margin: 0 0 0.75rem; }
+    .pf-count { font-size: 0.8rem; color: var(--pf-muted); margin: 0 0 0.9rem; }
 
     /* ---------- Grid + cards ---------- */
     .pf-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 1rem;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 1.25rem;
+    }
+
+    @keyframes pf-fade {
+        from { opacity: 0; transform: translateY(10px); }
+        to   { opacity: 1; transform: none; }
     }
 
     .pf-card {
         position: relative;
         display: flex;
         flex-direction: column;
-        border: 1px solid #e5e5e5;
-        border-radius: 14px;
-        padding: 0.9rem;
+        border: 1px solid var(--pf-line);
+        border-radius: 18px;
+        padding: 0.75rem 0.75rem 1rem;
         background: #fff;
-        transition: box-shadow 0.2s ease, transform 0.2s ease;
+        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.04);
+        transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+        animation: pf-fade 0.4s ease backwards;
     }
 
-    .pf-card:hover { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1); transform: translateY(-3px); }
+    /* Cards appear one after another, gently */
+    .pf-card:nth-child(2) { animation-delay: 0.04s; }
+    .pf-card:nth-child(3) { animation-delay: 0.08s; }
+    .pf-card:nth-child(4) { animation-delay: 0.12s; }
+    .pf-card:nth-child(5) { animation-delay: 0.16s; }
+    .pf-card:nth-child(6) { animation-delay: 0.2s; }
+    .pf-card:nth-child(7) { animation-delay: 0.24s; }
+    .pf-card:nth-child(n+8) { animation-delay: 0.28s; }
+
     .pf-card[hidden] { display: none; }
 
-    .pf-card .wishlist-btn { position: absolute; top: 14px; right: 14px; z-index: 2; }
+    /* Visual order: category, then name, then size, then price */
+    .pf-media   { order: 0; }
+    .pf-cat     { order: 1; }
+    .pf-name    { order: 2; }
+    .pf-size    { order: 3; }
+    .pf-row     { order: 4; }
+    .pf-actions { order: 5; }
 
-    /* Constant photo height on every card, whatever the picture's shape */
+    /* Heart button, floating on the photo */
+    .pf-card .wishlist-btn {
+        position: absolute;
+        top: 1.05rem;
+        right: 1.05rem;
+        z-index: 2;
+        width: 36px;
+        height: 36px;
+        background: rgba(255, 255, 255, 0.9);
+        box-shadow: 0 2px 8px rgba(31, 42, 55, 0.1);
+    }
+
+    .pf-card .wishlist-btn.is-liked { background: #fff0ef; }
+
+    /* "Payment in progress" badge, shown while another customer is paying for the pair */
+    .pf-badge {
+        position: absolute;
+        top: 1.05rem;
+        left: 1.05rem;
+        z-index: 2;
+        padding: 0.22rem 0.6rem;
+        border-radius: 50rem;
+        background: #fff7e6;
+        border: 1px solid #f1d9a8;
+        color: var(--pf-hold);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    .pf-badge[hidden] { display: none; }
+
+    .pf-card.is-held .pf-media img { opacity: 0.55; }
+
+    /* Photo area: a plain, soft cool backdrop */
     .pf-media {
         display: flex;
         align-items: center;
@@ -100,10 +181,10 @@
         width: 100%;
         height: 200px;
         border: 0;
-        border-radius: 10px;
-        background: #f6f6f6;
-        padding: 0.5rem;
-        color: #c3c3c3;
+        border-radius: 14px;
+        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
+        padding: 0.9rem;
+        color: #b8c3cf;
         font-size: 2.4rem;
         cursor: pointer;
         overflow: hidden;
@@ -113,17 +194,28 @@
         width: 100%;
         height: 100%;
         object-fit: contain;       /* whole shoe stays visible, never stretched */
-        transition: transform 0.25s ease;
+        filter: drop-shadow(0 8px 10px rgba(31, 42, 55, 0.12));
+        transition: transform 0.35s ease, opacity 0.2s ease;
     }
 
-    .pf-card:hover .pf-media img { transform: scale(1.05); }
-    .pf-media:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+    .pf-media:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+
+    .pf-cat {
+        align-self: flex-start;
+        margin: 0.9rem 0 0;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--pf-accent);
+    }
 
     .pf-name {
-        font-size: 0.92rem;
+        margin: 0.3rem 0 0;
+        font-size: 0.97rem;
         font-weight: 700;
-        margin: 0.8rem 0 0;
-        color: #111;
+        line-height: 1.3;
+        color: var(--pf-ink);
         /* show at most 2 lines, then "..." */
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -132,89 +224,148 @@
         overflow: hidden;
         min-height: 2.6em;          /* keeps every card the same height, optional */
     }
-    .pf-cat { font-size: 0.78rem; color: #777; margin: 2px 0 0; }
-    .pf-size { font-size: 0.78rem; font-weight: 600; color: #333; margin: 2px 0 0.7rem; }
 
-    .pf-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
-    .pf-price { font-weight: 800; font-size: 0.95rem; }
-    .pf-rating { font-size: 0.78rem; color: #444; white-space: nowrap; }
-    .pf-rating .fa-star { color: #f5a623; }
-    .pf-rating .pf-reviews { color: #888; }
+    .pf-size { font-size: 0.78rem; color: var(--pf-muted); margin: 0.15rem 0 0.8rem; }
+
+    .pf-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: auto;
+        padding-top: 0.7rem;
+        border-top: 1px solid var(--pf-line);
+    }
+
+    .pf-price { font-weight: 700; font-size: 1.05rem; color: var(--pf-ink); }
+    .pf-rating { font-size: 0.78rem; color: var(--pf-ink); white-space: nowrap; }
+    .pf-rating .fa-star { color: var(--pf-star); }
+    .pf-rating .pf-reviews { color: var(--pf-muted); }
 
     /* Buttons on the card */
     .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.9rem; }
 
     .pf-btn {
-        border: 1px solid #111;
-        border-radius: 0.5rem;
-        padding: 0.5rem 0.4rem;
+        border: 1px solid var(--pf-line);
+        border-radius: 10px;
+        padding: 0.58rem 0.4rem;
         font-size: 0.8rem;
-        font-weight: 700;
-        transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        font-weight: 600;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     }
 
-    .pf-btn:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+    .pf-btn:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 
-    .pf-add { background: #fff; color: #111; }
-    .pf-add:hover { background: #111; color: #fff; }
+    .pf-add { background: #fff; color: var(--pf-ink); border-color: #cfd8e2; }
+    .pf-add:hover { background: var(--pf-soft); border-color: var(--pf-ink); }
 
-    .pf-buy { background: #c4e538; border-color: #c4e538; color: #101010; }
-    .pf-buy:hover { background: #d4f24a; border-color: #d4f24a; transform: translateY(-1px); }
+    .pf-buy { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
+    .pf-buy:hover { background: var(--pf-accent-dark); border-color: var(--pf-accent-dark); color: #fff; }
+
+    /* Buttons are switched off while another customer is paying for the pair */
+    .pf-btn:disabled,
+    .pf-btn:disabled:hover {
+        background: var(--pf-soft);
+        border-color: var(--pf-line);
+        color: #9aa7b6;
+        cursor: not-allowed;
+    }
 
     .pf-view {
         grid-column: 1 / -1;
         border: 0;
         background: transparent;
-        color: #555;
+        color: var(--pf-muted);
         font-size: 0.8rem;
         font-weight: 600;
-        padding: 0.2rem;
+        padding: 0.25rem;
     }
 
-    .pf-view:hover { color: #22b14c; text-decoration: underline; }
+    .pf-view:hover { color: var(--pf-accent); text-decoration: underline; }
+    .pf-view:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; border-radius: 6px; }
 
-    .pf-empty { text-align: center; color: #666; padding: 3rem 1rem; }
+    .pf-empty { text-align: center; color: var(--pf-muted); padding: 3rem 1rem; }
 
-    .pf-more { text-align: center; margin-top: 1.5rem; }
+    .pf-more { text-align: center; margin-top: 1.75rem; }
 
     .pf-more button {
-        border: 1px solid #111;
+        border: 1px solid #cfd8e2;
         background: #fff;
+        color: var(--pf-ink);
         border-radius: 50rem;
-        padding: 0.6rem 1.6rem;
-        font-weight: 700;
+        padding: 0.62rem 1.7rem;
+        font-weight: 600;
         font-size: 0.85rem;
-        transition: background-color 0.2s ease, color 0.2s ease;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     }
 
-    .pf-more button:hover { background: #111; color: #fff; }
+    .pf-more button:hover { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
+    .pf-more button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+
+    /* Hover effects only on devices with a real mouse, so nothing sticks after a tap */
+    @media (hover: hover) {
+        .pf-card:hover {
+            transform: translateY(-4px);
+            border-color: #d3dce6;
+            box-shadow: 0 18px 34px -22px rgba(31, 42, 55, 0.35);
+        }
+
+        .pf-card:hover .pf-media img { transform: scale(1.04); }   /* a gentle zoom, no tilt */
+    }
 
     /* ---------- Quick view modal ---------- */
+    #quickViewModal .modal-content {
+        border: 0;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: 0 30px 70px rgba(31, 42, 55, 0.25);
+    }
+
     .qv-media {
         display: flex;
         align-items: center;
         justify-content: center;
         height: 320px;                 /* constant height */
-        border-radius: 0.9rem;
-        background: #f6f6f6;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
         padding: 1rem;
-        color: #c3c3c3;
+        color: #b8c3cf;
         font-size: 3.5rem;
         overflow: hidden;
     }
 
-    .qv-media img { width: 100%; height: 100%; object-fit: contain; }
+    .qv-media img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(31, 42, 55, 0.14)); }
 
-    .qv-cat { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #777; margin: 0; }
-    .qv-name { font-size: 1.35rem; font-weight: 800; margin: 0.2rem 0 0.4rem; }
-    .qv-rating { font-size: 0.85rem; color: #444; }
-    .qv-rating .fa-star { color: #f5a623; }
-    .qv-price { font-size: 1.5rem; font-weight: 800; margin: 0.6rem 0; }
-    .qv-desc { color: #555; font-size: 0.9rem; }
+    .qv-cat {
+        margin: 0;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--pf-accent);
+    }
+
+    .qv-name { font-size: 1.4rem; font-weight: 700; margin: 0.25rem 0 0.4rem; color: var(--pf-ink); }
+    .qv-rating { font-size: 0.85rem; color: var(--pf-ink); }
+    .qv-rating .fa-star { color: var(--pf-star); }
+    .qv-price { font-size: 1.6rem; font-weight: 700; margin: 0.6rem 0; color: var(--pf-ink); }
+    .qv-desc { color: var(--pf-muted); font-size: 0.9rem; }
+
+    .qv-hold {
+        margin: 0 0 1rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.6rem;
+        background: #fff7e6;
+        border: 1px solid #f1d9a8;
+        color: var(--pf-hold);
+        font-size: 0.82rem;
+        font-weight: 600;
+    }
+
+    .qv-hold[hidden] { display: none; }
 
     /* Sizes are information only: plain tags, not buttons */
-    .qv-size-label { font-size: 0.85rem; font-weight: 700; margin: 0 0 0.4rem; }
-    .qv-size-label small { font-weight: 400; color: #777; }
+    .qv-size-label { font-size: 0.85rem; font-weight: 600; margin: 0 0 0.4rem; color: var(--pf-ink); }
+    .qv-size-label small { font-weight: 400; color: var(--pf-muted); }
 
     .qv-size-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
 
@@ -222,29 +373,29 @@
         display: inline-block;
         min-width: 3.4rem;
         text-align: center;
-        border: 1px solid #dcdcdc;
-        background: #f6f6f6;
-        border-radius: 0.4rem;
+        border: 1px solid var(--pf-line);
+        background: var(--pf-soft);
+        border-radius: 0.5rem;
         padding: 0.35rem 0.6rem;
         font-size: 0.8rem;
         font-weight: 600;
-        color: #111;
+        color: var(--pf-ink);
         cursor: default;
         user-select: none;
     }
 
-    .qv-size-none { font-size: 0.85rem; color: #777; }
+    .qv-size-none { font-size: 0.85rem; color: var(--pf-muted); }
 
     .qv-actions { display: flex; gap: 0.6rem; align-items: center; }
     .qv-actions .pf-btn { flex: 1; padding: 0.7rem 0.5rem; font-size: 0.9rem; }
-    .qv-actions .wishlist-btn { position: static; border: 1px solid #dcdcdc; box-shadow: none; flex: 0 0 auto; width: 44px; height: 44px; }
+    .qv-actions .wishlist-btn { position: static; border: 1px solid var(--pf-line); box-shadow: none; flex: 0 0 auto; width: 44px; height: 44px; }
 
     @media (max-width: 767.98px) {
         .qv-media { height: 240px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .pf-card, .pf-media img, .pf-btn, .pf-chip, .pf-more button { transition: none; }
+        .pf-card, .pf-media img, .pf-btn, .pf-chip, .pf-more button { transition: none; animation: none; }
         .pf-card:hover, .pf-card:hover .pf-media img { transform: none; }
     }
 </style>
@@ -272,7 +423,7 @@
 
     <div class="pf-grid" id="pfGrid">
     {% for p in products %}
-        <article class="pf-card"
+        <article class="pf-card{% if p.is_on_hold %} is-held{% endif %}"
                  data-id="{{ p.id }}"
                  data-index="{{ forloop.counter }}"
                  data-name="{{ p.name }}"
@@ -282,7 +433,10 @@
                  data-reviews="{{ p.reviews_count }}"
                  data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                  data-description="{{ p.description }}"
-                 data-size="{{ p.size_list|join:' / ' }}">
+                 data-size="{{ p.size_list|join:' / ' }}"
+                 data-hold="{% if p.is_on_hold %}1{% endif %}">
+
+            <span class="pf-badge" {% if not p.is_on_hold %}hidden{% endif %}>Payment in progress</span>
 
             <button type="button" class="wishlist-btn" data-wishlist
                     data-id="{{ p.id }}" data-name="{{ p.name }}"
@@ -316,6 +470,7 @@
 
             <div class="pf-actions">
                 <button type="button" class="pf-btn pf-add" data-add-to-cart
+                        {% if p.is_on_hold %}disabled{% endif %}
                         data-id="{{ p.id }}" data-name="{{ p.name }}"
                         data-price="{{ p.price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
@@ -323,6 +478,7 @@
                     <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>Add to cart
                 </button>
                 <button type="button" class="pf-btn pf-buy" data-buy-now
+                        {% if p.is_on_hold %}disabled{% endif %}
                         data-id="{{ p.id }}" data-name="{{ p.name }}"
                         data-price="{{ p.price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
@@ -366,6 +522,10 @@
                         <div class="qv-price" id="qvPrice"></div>
                         <p class="qv-desc" id="qvDesc"></p>
 
+                        <p class="qv-hold" id="qvHold" role="status" hidden>
+                            Another customer is paying for this pair right now. Check back in a few minutes.
+                        </p>
+
                         <p class="qv-size-label">Size <small>(set by the seller)</small></p>
                         <div class="qv-size-list" id="qvSizes" role="list" aria-label="Sizes listed by the seller"></div>
 
@@ -390,6 +550,8 @@
         var INITIAL = 8;                    // cards shown before "Show all"
         var CURRENCY = 'KES';               // keep the same as the cart
         var CHECKOUT_URL = '';              // e.g. "/checkout/" once that page exists. Empty = open the cart drawer
+        var AVAILABILITY_URL = '/api/availability/';   // must match the URL of the ProductAvailability view in urls.py
+        var POLL_SECONDS = 30;              // how often the page checks for sold pairs
 
         var grid = document.getElementById('pfGrid');
         if (!grid) return;
@@ -407,21 +569,31 @@
         var state = { category: 'all', sort: 'featured', expanded: false };
 
         // ---------- Category chips (built from the cards themselves) ----------
-        var categories = [];
-        cards.forEach(function (c) {
-            var cat = c.dataset.category;
-            if (cat && categories.indexOf(cat) === -1) categories.push(cat);
-        });
+        // Called again whenever a card disappears, so a category with no shoes left loses its chip.
+        function buildChips() {
+            var categories = [];
+            cards.forEach(function (c) {
+                var cat = c.dataset.category;
+                if (cat && categories.indexOf(cat) === -1) categories.push(cat);
+            });
 
-        ['all'].concat(categories).forEach(function (cat) {
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'pf-chip';
-            b.dataset.cat = cat;
-            b.textContent = cat === 'all' ? 'All' : cat;
-            b.setAttribute('aria-pressed', cat === 'all' ? 'true' : 'false');
-            chipsEl.appendChild(b);
-        });
+            if (state.category !== 'all' && categories.indexOf(state.category) === -1) {
+                state.category = 'all';      // the selected category has nothing left
+            }
+
+            chipsEl.replaceChildren();
+            ['all'].concat(categories).forEach(function (cat) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'pf-chip';
+                b.dataset.cat = cat;
+                b.textContent = cat === 'all' ? 'All' : cat;
+                b.setAttribute('aria-pressed', cat === state.category ? 'true' : 'false');
+                chipsEl.appendChild(b);
+            });
+        }
+
+        buildChips();
 
         // ---------- Filter, sort, limit ----------
         var sorters = {
@@ -450,6 +622,7 @@
             countEl.textContent = list.length ? 'Showing ' + shown + ' of ' + list.length + ' shoes' : '';
 
             var needsMore = list.length > INITIAL;
+            if (!needsMore) state.expanded = false;
             moreBtn.hidden = !needsMore;
             moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
             viewAllBtn.hidden = !needsMore;
@@ -488,7 +661,7 @@
 
         document.addEventListener('click', function (e) {
             var btn = e.target.closest('[data-buy-now]');
-            if (!btn) return;
+            if (!btn || btn.disabled) return;
             if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable Buy now.'); return; }
             window.Cart.add({
                 id: btn.dataset.id, name: btn.dataset.name, price: btn.dataset.price,
@@ -503,6 +676,9 @@
         var qvIcon = document.getElementById('qvIcon');
         var qvSizes = document.getElementById('qvSizes');
         var qvHeart = document.getElementById('qvHeart');
+        var qvHold = document.getElementById('qvHold');
+        var qvAdd = document.getElementById('qvAdd');
+        var qvBuy = document.getElementById('qvBuy');
         var current = null;
 
         function ratingText(d) {
@@ -525,6 +701,12 @@
             star.setAttribute('aria-hidden', 'true');
             ratingEl.appendChild(star);
             ratingEl.appendChild(document.createTextNode(' ' + ratingText(current)));
+
+            // Another customer is paying for this pair: show a note and switch the buttons off
+            var held = current.hold === '1';
+            qvHold.hidden = !held;
+            qvAdd.disabled = held;
+            qvBuy.disabled = held;
 
             // Picture, with a placeholder icon if there is none or it fails to load
             if (current.image) {
@@ -574,7 +756,7 @@
 
         // Add from the quick view: close it first, then show the cart drawer
         function addFromQuickView(buyNow) {
-            if (!current) return;
+            if (!current || current.hold === '1') return;
             if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable the cart.'); return; }
 
             window.Cart.add({
@@ -588,7 +770,81 @@
             bootstrap.Modal.getOrCreateInstance(qvEl).hide();
         }
 
-        document.getElementById('qvAdd').addEventListener('click', function () { addFromQuickView(false); });
-        document.getElementById('qvBuy').addEventListener('click', function () { addFromQuickView(true); });
+        qvAdd.addEventListener('click', function () { addFromQuickView(false); });
+        qvBuy.addEventListener('click', function () { addFromQuickView(true); });
+
+        // ---------- Live stock: sold pairs disappear, held pairs are switched off ----------
+        function setHold(card, held) {
+            card.dataset.hold = held ? '1' : '';
+            card.classList.toggle('is-held', held);
+            var badge = card.querySelector('.pf-badge');
+            if (badge) badge.hidden = !held;
+            card.querySelectorAll('.pf-add, .pf-buy').forEach(function (b) { b.disabled = held; });
+
+            // Keep the quick view in step if it is open on this pair
+            if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
+                qvHold.hidden = !held;
+                qvAdd.disabled = held;
+                qvBuy.disabled = held;
+            }
+        }
+
+        function removeCard(card) {
+            var i = cards.indexOf(card);
+            if (i > -1) cards.splice(i, 1);
+
+            // If someone is looking at this pair in the quick view, close it
+            if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
+                bootstrap.Modal.getOrCreateInstance(qvEl).hide();
+            }
+            card.remove();
+        }
+
+        var checking = false;
+
+        function checkAvailability() {
+            if (checking || !cards.length) return;
+
+            var ids = cards.slice(0, 300).map(function (c) { return c.dataset.id; });   // the server reads up to 300 ids
+            checking = true;
+
+            fetch(AVAILABILITY_URL + '?ids=' + encodeURIComponent(ids.join(',')), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store'
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (data) {
+                var available = (data.available || []).map(String);
+                var onHold = (data.on_hold || []).map(String);
+                var removed = false;
+
+                cards.slice().forEach(function (card) {
+                    if (ids.indexOf(card.dataset.id) === -1) return;       // not part of this check
+                    if (available.indexOf(card.dataset.id) === -1) {
+                        removeCard(card);                                  // sold or taken off sale
+                        removed = true;
+                    } else {
+                        setHold(card, onHold.indexOf(card.dataset.id) !== -1);
+                    }
+                });
+
+                if (removed) { buildChips(); apply(); }
+            })
+            .catch(function () { /* offline or server busy: try again next time */ })
+            .then(function () { checking = false; });
+        }
+
+        setInterval(checkAvailability, POLL_SECONDS * 1000);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) checkAvailability();       // check straight away when the tab comes back
+        });
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) checkAvailability();            // page restored from the back/forward cache
+        });
+        checkAvailability();
     });
 </script>

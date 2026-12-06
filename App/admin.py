@@ -1,27 +1,70 @@
-from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
+from django.contrib import admin, messages
 from django.utils.html import format_html
-
 from .models import *
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.core.exceptions import ValidationError
+
+
 
 
 @admin.register(User)
-class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'first_name', 'last_name', 'email', 'role',
-                    'is_seller_verified', 'is_active', 'created_at')
-    list_filter = ('role', 'is_active', 'is_seller_verified', 'email_verified')
-    search_fields = ('username', 'first_name', 'last_name', 'email', 'phone', 'business_name')
+class UserAdmin(DjangoUserAdmin):
+    list_display = ('username', 'email', 'first_name', 'last_name', 'role',
+                    'is_seller_verified', 'is_active')
+    list_filter = ('role', 'is_seller_verified', 'is_active')
+    search_fields = ('username', 'email', 'first_name', 'last_name', 'business_name')
+    ordering = ('-created_at',)
 
-    fieldsets = UserAdmin.fieldsets + (
-        ('Profile', {'fields': ('role', 'date_of_birth', 'gender', 'avatar')}),
+    fieldsets = DjangoUserAdmin.fieldsets + (
+        ('Role', {'fields': ('role',)}),
         ('Contact', {'fields': ('phone', 'address', 'city', 'county', 'postal_code', 'country')}),
-        ('Verification', {'fields': ('email_verified', 'phone_verified', 'marketing_opt_in')}),
+        ('Profile', {'fields': ('date_of_birth', 'gender', 'avatar')}),
         ('Seller', {'fields': ('business_name', 'business_description', 'is_seller_verified')}),
-        ('Lifecycle', {'fields': ('deleted_at',)}),
+        ('Verification', {'fields': ('email_verified', 'phone_verified', 'marketing_opt_in')}),
+        ('Removed accounts', {'fields': ('deleted_at',)}),
     )
-    add_fieldsets = UserAdmin.add_fieldsets + (
-        (None, {'fields': ('first_name', 'last_name', 'email', 'role')}),
-    )
+
+    actions = ['make_sellers', 'make_customers']
+
+    # ---------- Only a superuser can change roles ----------
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            # Other staff can look at the role, but not change it
+            readonly += ['role', 'is_seller_verified']
+        return readonly
+
+    @admin.action(description="Make selected users sellers")
+    def make_sellers(self, request, queryset):
+        if not request.user.is_superuser:
+            self.message_user(request, "Only an admin can change roles.", messages.ERROR)
+            return
+
+        done = 0
+        for user in queryset.exclude(role=User.Role.ADMIN):
+            try:
+                user.make_seller()
+                done += 1
+            except ValidationError:
+                self.message_user(
+                    request,
+                    f"{user.username} has no business name yet, so they were skipped.",
+                    messages.WARNING)
+        if done:
+            self.message_user(request, f"{done} user(s) are now sellers.", messages.SUCCESS)
+
+    @admin.action(description="Make selected users customers")
+    def make_customers(self, request, queryset):
+        if not request.user.is_superuser:
+            self.message_user(request, "Only an admin can change roles.", messages.ERROR)
+            return
+
+        done = 0
+        for user in queryset.exclude(role=User.Role.ADMIN):
+            user.make_customer()
+            done += 1
+        self.message_user(request, f"{done} user(s) are now customers.", messages.SUCCESS)
+
 
 
 @admin.register(Product)

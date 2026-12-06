@@ -1,0 +1,248 @@
+{% extends "navbar.html" %}
+
+{% block body %}
+<style>
+    .wl-count { font-size: 0.82rem; color: var(--pf-muted); margin: 0 0 0.9rem; }
+
+    .wl-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 1.1rem;
+    }
+
+    .wl-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--pf-line);
+        border-radius: 18px;
+        background: #fff;
+        padding: 0.7rem 0.7rem 0.9rem;
+        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.04);
+    }
+
+    .wl-card.is-gone .wl-media img { opacity: 0.4; }
+
+    .wl-media {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 160px;
+        border-radius: 14px;
+        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
+        padding: 0.8rem;
+        color: #b8c3cf;
+        font-size: 2.2rem;
+        overflow: hidden;
+    }
+
+    .wl-media img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(31, 42, 55, 0.12)); }
+
+    .wl-badge {
+        position: absolute;
+        top: 1rem;
+        left: 1rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 50rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: #fdecea;
+        color: #b3372d;
+    }
+
+    .wl-badge--hold { background: #fff7e6; color: #b7791f; }
+
+    .wl-name { margin: 0.8rem 0 0; font-size: 0.93rem; font-weight: 700; line-height: 1.3; }
+    .wl-price { margin: 0.25rem 0 0.8rem; font-size: 1rem; font-weight: 700; }
+
+    .wl-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin-top: auto; }
+    .wl-actions .acct-btn { padding: 0.5rem 0.6rem; text-align: center; }
+</style>
+<div class="container px-4">
+    <div class="acct-head ">
+    <h1 class="acct-title">Wishlist</h1>
+    <p class="acct-sub">Shoes you saved with the heart button.</p>
+    </div>
+
+    <p class="wl-count" id="wlCount" aria-live="polite"></p>
+    <div class="wl-grid" id="wlGrid"></div>
+
+    <div class="acct-card acct-empty" id="wlEmpty" hidden>
+        <i class="fa-regular fa-heart" aria-hidden="true"></i>
+        <p class="mb-3">Nothing saved yet. Tap the heart on any shoe to keep it here.</p>
+        <a href="{% url 'home' %}#products" class="acct-btn acct-btn--primary">Browse shoes</a>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // ---------- Settings you can change ----------
+        // The exact localStorage key your wishlist partial saves to, e.g. 'wishlist'.
+        // Leave it empty and the page looks for a key with "wish", "liked" or "favourite" in its name.
+        var STORAGE_KEY = '';
+        var AVAILABILITY_URL = '/api/availability/';    // same URL as on the products section
+        var CURRENCY = 'KES';
+
+        var grid = document.getElementById('wlGrid');
+        var emptyEl = document.getElementById('wlEmpty');
+        var countEl = document.getElementById('wlCount');
+        var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
+
+        var status = { available: null, onHold: [] };    // null = not checked yet, treat everything as available
+
+        // ---------- Read and write the saved hearts ----------
+        function findKey() {
+            if (STORAGE_KEY) return STORAGE_KEY;
+            try {
+                for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (/wish|liked|favou?rite/i.test(k)) return k;
+                }
+            } catch (e) { /* storage blocked */ }
+            return null;
+        }
+
+        // Works with a list ([{id, name, price, image}, ...]) or an object keyed by product id
+        function readStore() {
+            var key = findKey();
+            if (!key) return { key: null, keyed: false, items: [] };
+            var data;
+            try { data = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { data = []; }
+
+            var keyed = !Array.isArray(data) && data && typeof data === 'object';
+            var list = keyed
+                ? Object.keys(data).map(function (id) {
+                      var v = data[id];
+                      return (v && typeof v === 'object') ? Object.assign({ id: id }, v) : null;
+                  })
+                : (Array.isArray(data) ? data : []);
+
+            list = list.filter(function (i) { return i && typeof i === 'object' && i.id != null; });
+            return { key: key, keyed: keyed, items: list };
+        }
+
+        function removeItem(id) {
+            var store = readStore();
+            if (!store.key) return;
+            var rest = store.items.filter(function (i) { return String(i.id) !== String(id); });
+
+            var out;
+            if (store.keyed) {
+                out = {};
+                rest.forEach(function (i) { out[i.id] = i; });
+            } else {
+                out = rest;
+            }
+            try { localStorage.setItem(store.key, JSON.stringify(out)); } catch (e) { /* storage full or blocked */ }
+            render();
+        }
+
+        // ---------- Drawing ----------
+        function el(tag, className, text) {
+            var node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+
+        function safeImage(src) {
+            return typeof src === 'string' && /^(\/|https?:\/\/)/i.test(src) ? src : '';
+        }
+
+        function buildCard(item) {
+            var id = String(item.id);
+            var sold = status.available !== null && status.available.indexOf(id) === -1;
+            var held = !sold && status.onHold.indexOf(id) !== -1;
+
+            var card = el('article', 'wl-card' + (sold ? ' is-gone' : ''));
+
+            if (sold) card.appendChild(el('span', 'wl-badge', 'Sold'));
+            else if (held) card.appendChild(el('span', 'wl-badge wl-badge--hold', 'Payment in progress'));
+
+            var media = el('div', 'wl-media');
+            var src = safeImage(item.image);
+            if (src) {
+                var img = document.createElement('img');
+                img.alt = item.name || '';
+                img.loading = 'lazy';
+                img.src = src;
+                img.onerror = function () { media.replaceChildren(shoeIcon()); };
+                media.appendChild(img);
+            } else {
+                media.appendChild(shoeIcon());
+            }
+            card.appendChild(media);
+
+            card.appendChild(el('h2', 'wl-name', item.name || 'Shoe'));
+            card.appendChild(el('p', 'wl-price', money.format(Number(item.price) || 0)));
+
+            var actions = el('div', 'wl-actions');
+
+            var add = el('button', 'acct-btn acct-btn--primary', sold ? 'Sold out' : (held ? 'Unavailable' : 'Add to cart'));
+            add.type = 'button';
+            add.disabled = sold || held;
+            add.addEventListener('click', function () {
+                if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable the cart.'); return; }
+                window.Cart.add({
+                    id: item.id, name: item.name, price: item.price,
+                    image: item.image || '', size: item.size || ''
+                });
+                if (window.Cart.open) window.Cart.open();
+            });
+            actions.appendChild(add);
+
+            var remove = el('button', 'acct-btn');
+            remove.type = 'button';
+            remove.setAttribute('aria-label', 'Remove ' + (item.name || 'this shoe') + ' from wishlist');
+            var trash = el('i', 'fa-regular fa-trash-can');
+            trash.setAttribute('aria-hidden', 'true');
+            remove.appendChild(trash);
+            remove.addEventListener('click', function () { removeItem(item.id); });
+            actions.appendChild(remove);
+
+            card.appendChild(actions);
+            return card;
+        }
+
+        function shoeIcon() {
+            var i = el('i', 'fa-solid fa-shoe-prints');
+            i.setAttribute('aria-hidden', 'true');
+            return i;
+        }
+
+        function render() {
+            var items = readStore().items;
+            grid.replaceChildren();
+            items.forEach(function (item) { grid.appendChild(buildCard(item)); });
+
+            emptyEl.hidden = items.length > 0;
+            countEl.textContent = items.length
+                ? items.length + (items.length === 1 ? ' saved shoe' : ' saved shoes')
+                : '';
+        }
+
+        // ---------- Check which saved pairs are still for sale ----------
+        function checkStock() {
+            var ids = readStore().items.map(function (i) { return String(i.id); })
+                .filter(function (id) { return /^\d+$/.test(id); }).slice(0, 300);
+            if (!ids.length) return;
+
+            fetch(AVAILABILITY_URL + '?ids=' + encodeURIComponent(ids.join(',')), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store'
+            })
+            .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+            .then(function (data) {
+                status.available = (data.available || []).map(String);
+                status.onHold = (data.on_hold || []).map(String);
+                render();
+            })
+            .catch(function () { /* leave everything as available */ });
+        }
+
+        render();
+        checkStock();
+    });
+</script>
+{% endblock %}

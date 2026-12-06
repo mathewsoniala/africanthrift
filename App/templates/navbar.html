@@ -882,11 +882,11 @@
         <div class="profile-section">
           <h6>Quick links</h6>
           <div class="profile-links">
-            <a href="#" class="profile-link"><i class="fa-solid fa-box"></i> My orders</a>
-            <a href="#" class="profile-link"><i class="fa-regular fa-heart"></i> Wishlist</a>
-            <a href="#" class="profile-link"><i class="fa-solid fa-location-dot"></i> Addresses</a>
-            <a href="#" class="profile-link"><i class="fa-solid fa-credit-card"></i> Payments</a>
-          </div>
+              <a href="{% url 'my_orders' %}" class="profile-link"><i class="fa-solid fa-box"></i> My orders</a>
+              <a href="{% url 'my_wishlist' %}" class="profile-link"><i class="fa-regular fa-heart"></i> Wishlist</a>
+              <a href="{% url 'my_addresses' %}" class="profile-link"><i class="fa-solid fa-location-dot"></i> Addresses</a>
+              <a href="{% url 'my_payments' %}" class="profile-link"><i class="fa-solid fa-credit-card"></i> Payments</a>
+            </div>
         </div>
       </div>
 

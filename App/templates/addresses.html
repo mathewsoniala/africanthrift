@@ -1,0 +1,65 @@
+{% extends "navbar.html" %}
+
+{% block body %}
+<style>
+    .adr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+    .adr-saved-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-accent); margin: 0 0 0.5rem; }
+    .adr-saved p { margin: 0; font-size: 0.92rem; line-height: 1.6; }
+    .adr-none { color: var(--pf-muted); font-size: 0.9rem; margin: 0; }
+    .adr-form .form-label { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .adr-form .form-control { border-radius: 10px; border-color: var(--pf-line); font-size: 0.9rem; }
+    .adr-form .form-control:focus { border-color: var(--pf-accent); box-shadow: 0 0 0 0.2rem rgba(63, 111, 149, 0.15); }
+    .adr-error { color: #b3372d; font-size: 0.8rem; margin-top: 0.25rem; }
+    .adr-hint { font-size: 0.8rem; color: var(--pf-muted); margin: 0.75rem 0 0; }
+
+    @media (max-width: 767.98px) {
+        .adr-grid { grid-template-columns: 1fr; }
+    }
+</style>
+<div class="container px-4">
+    <div class="acct-head">
+        <h1 class="acct-title">Addresses</h1>
+        <p class="acct-sub">Your delivery address. Checkout fills this in for you.</p>
+    </div>
+
+    <div class="adr-grid">
+        <section class="acct-card adr-saved" aria-labelledby="adrSavedTitle">
+            <p class="adr-saved-label" id="adrSavedTitle">Saved address</p>
+            {% if has_address %}
+                <p>
+                    <strong>{{ request.user.get_full_name }}</strong><br>
+                    {{ request.user.address }}<br>
+                    {{ request.user.city }}{% if request.user.county %}, {{ request.user.county }}{% endif %}<br>
+                    {% if request.user.postal_code %}{{ request.user.postal_code }}<br>{% endif %}
+                    {{ request.user.country }}
+                </p>
+            {% else %}
+                <p class="adr-none">No address saved yet. Add one using the form.</p>
+            {% endif %}
+        </section>
+
+        <section class="acct-card" aria-labelledby="adrFormTitle">
+            <p class="adr-saved-label" id="adrFormTitle">{% if has_address %}Edit address{% else %}Add address{% endif %}</p>
+
+            <form method="post" class="adr-form" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    {% for e in form.non_field_errors %}<div class="adr-error">{{ e }}</div>{% endfor %}
+                {% endif %}
+
+                {% for field in form %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}{% if not field.field.required %} <span class="text-muted fw-normal">(optional)</span>{% endif %}</label>
+                    {{ field }}
+                    {% for e in field.errors %}<div class="adr-error">{{ e }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+
+                <button type="submit" class="acct-btn acct-btn--primary">Save address</button>
+                <p class="adr-hint">Changing this does not affect orders you have already placed.</p>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

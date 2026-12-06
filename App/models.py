@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 from django.urls import reverse
@@ -13,6 +16,39 @@ phone_validator = RegexValidator(
     regex=r'^\+?[0-9\s\-]{9,15}$',
     message="Enter a valid phone number, e.g. +254 700 000 000.",
 )
+
+# How long a pair stays locked for the customer who has been sent an M-Pesa prompt.
+# The STK prompt on the phone expires in about a minute or two, so 5 minutes is safe.
+# If the customer never pays, the lock simply runs out and the pair goes back on sale.
+PAYMENT_HOLD_MINUTES = 5
+
+
+# =====================================================================
+# Soft delete helpers (shared by Product and Category)
+# =====================================================================
+class SoftDeleteQuerySet(models.QuerySet):
+    def alive(self):
+        return self.filter(deleted_at__isnull=True)
+
+    def deleted(self):
+        return self.filter(deleted_at__isnull=False)
+
+    def delete(self):
+        # Bulk soft delete, e.g. the admin's "Delete selected ..."
+        now = timezone.now()
+        count = self.update(deleted_at=now, updated_at=now)
+        return count, {self.model._meta.label: count}
+
+    def restore(self):
+        return self.update(deleted_at=None, updated_at=timezone.now())
+
+
+class SoftDeleteManager(models.Manager):
+    queryset_class = SoftDeleteQuerySet
+
+    def get_queryset(self):
+        # The default manager hides soft-deleted rows
+        return self.queryset_class(self.model, using=self._db).alive()
 
 
 # =====================================================================
@@ -121,26 +157,58 @@ class User(AbstractUser):
 # =====================================================================
 # Product
 # =====================================================================
-class ProductQuerySet(models.QuerySet):
-    def alive(self):
-        return self.filter(deleted_at__isnull=True)
-
-    def deleted(self):
-        return self.filter(deleted_at__isnull=False)
-
-    def delete(self):
-        # Bulk soft delete, e.g. the admin's "Delete selected products"
-        count = self.update(deleted_at=timezone.now(), updated_at=timezone.now())
-        return count, {self.model._meta.label: count}
+class ProductQuerySet(SoftDeleteQuerySet):
+    # ---------- Selling ----------
+    def mark_sold(self):
+        """Take products off sale because they were sold. Only touches products that are
+        still on sale and returns how many were changed, so a pair that was already
+        sold (or removed) is never counted twice. Also clears any payment hold."""
+        now = timezone.now()
+        return self.filter(deleted_at__isnull=True).update(
+            deleted_at=now, sold_at=now, updated_at=now,
+            reserved_order=None, reserved_until=None)
 
     def restore(self):
-        return self.update(deleted_at=None, updated_at=timezone.now())
+        # Putting a pair back on sale also clears its "sold" stamp and any hold
+        return self.update(deleted_at=None, sold_at=None,
+                           reserved_order=None, reserved_until=None,
+                           updated_at=timezone.now())
+
+    # ---------- Payment hold (stops two customers paying for the same pair) ----------
+    def on_hold(self):
+        """Products that someone is being asked to pay for right now."""
+        return self.filter(reserved_until__gt=timezone.now())
+
+    def reserve(self, order, minutes=PAYMENT_HOLD_MINUTES):
+        """Lock these products for `order`. Returns how many were locked.
+
+        A product can be locked only if nobody else holds it: it is free, its old
+        hold has run out, or the hold belongs to this order (or to another unpaid
+        order of the same customer, e.g. after they went back and checked out again).
+        This is one UPDATE statement, so the database decides the winner when two
+        customers try at the same moment."""
+        now = timezone.now()
+        own_orders = [order.pk]
+        if order.user_id:
+            own_orders += list(
+                Order.objects.filter(user_id=order.user_id, paid_at__isnull=True)
+                .values_list('pk', flat=True))
+
+        return (self.filter(deleted_at__isnull=True)
+                .filter(Q(reserved_until__isnull=True)
+                        | Q(reserved_until__lte=now)
+                        | Q(reserved_order__in=own_orders))
+                .update(reserved_order=order,
+                        reserved_until=now + timedelta(minutes=minutes)))
+
+    def release(self, order):
+        """Give back the products that `order` was holding (payment failed or cancelled)."""
+        return self.filter(reserved_order=order).update(
+            reserved_order=None, reserved_until=None)
 
 
-class ProductManager(models.Manager):
-    def get_queryset(self):
-        # The default manager hides soft-deleted products
-        return ProductQuerySet(self.model, using=self._db).alive()
+class ProductManager(SoftDeleteManager):
+    queryset_class = ProductQuerySet
 
 
 class Product(models.Model):
@@ -160,9 +228,21 @@ class Product(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    sold_at = models.DateTimeField(
+        null=True, blank=True, db_index=True,
+        help_text="Set automatically when the item is paid for. Sold items are also hidden (deleted_at).")
+
+    # ---------- Payment hold (set automatically, never edited by hand) ----------
+    reserved_order = models.ForeignKey(
+        'Order', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='reserved_products', editable=False,
+        help_text="The unpaid order that is currently being paid for this item.")
+    reserved_until = models.DateTimeField(
+        null=True, blank=True, db_index=True, editable=False,
+        help_text="While this time is in the future, nobody else can pay for this item.")
 
     objects = ProductManager()                      # live products only
-    all_objects = ProductQuerySet.as_manager()      # everything, including deleted
+    all_objects = ProductQuerySet.as_manager()      # everything, including deleted and sold
 
     class Meta:
         ordering = ['-created_at']                  # newest first everywhere
@@ -175,10 +255,22 @@ class Product(models.Model):
     def is_deleted(self):
         return self.deleted_at is not None
 
+    @property
+    def is_sold(self):
+        return self.sold_at is not None
+
+    @property
+    def is_on_hold(self):
+        """True while a customer is being asked to pay for this pair."""
+        return bool(self.reserved_until and self.reserved_until > timezone.now())
+
     def save(self, *args, **kwargs):
-        # A brand-new product is never "deleted", whatever a form submitted
+        # A brand-new product is never "deleted", "sold" or "on hold", whatever a form submitted
         if self._state.adding:
             self.deleted_at = None
+            self.sold_at = None
+            self.reserved_order = None
+            self.reserved_until = None
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -186,9 +278,18 @@ class Product(models.Model):
         self.deleted_at = timezone.now()
         self.save(update_fields=['deleted_at', 'updated_at'])
 
+    def mark_sold(self):
+        """Soft-delete this product because it was sold.
+        Returns False if it was already sold or removed."""
+        return Product.all_objects.filter(pk=self.pk).mark_sold() == 1
+
     def restore(self):
         self.deleted_at = None
-        self.save(update_fields=['deleted_at', 'updated_at'])
+        self.sold_at = None
+        self.reserved_order = None
+        self.reserved_until = None
+        self.save(update_fields=['deleted_at', 'sold_at', 'reserved_order',
+                                 'reserved_until', 'updated_at'])
 
     def hard_delete(self):
         super().delete()
@@ -197,36 +298,41 @@ class Product(models.Model):
         return self.name
 
 
-
+# =====================================================================
+# Brand
+# =====================================================================
 class Brand(models.Model):
-        name = models.CharField(max_length=60, unique=True)
-        slug = models.SlugField(max_length=70, unique=True, blank=True)
-        logo = models.ImageField(
-            upload_to='brands/', blank=True,
-            help_text="Transparent PNG, about 300x112 px. If empty, the brand name is shown as text.",
-        )
-        display_order = models.PositiveSmallIntegerField(
-            default=0, help_text="Lower numbers appear first in the strip.",
-        )
-        is_active = models.BooleanField(default=True, help_text="Untick to hide it without deleting.")
-        created_at = models.DateTimeField(auto_now_add=True)
+    name = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(max_length=70, unique=True, blank=True)
+    logo = models.ImageField(
+        upload_to='brands/', blank=True,
+        help_text="Transparent PNG, about 300x112 px. If empty, the brand name is shown as text.",
+    )
+    display_order = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers appear first in the strip.",
+    )
+    is_active = models.BooleanField(default=True, help_text="Untick to hide it without deleting.")
+    created_at = models.DateTimeField(auto_now_add=True)
 
-        class Meta:
-            ordering = ['display_order', 'name']
+    class Meta:
+        ordering = ['display_order', 'name']
 
-        def __str__(self):
-            return self.name
+    def __str__(self):
+        return self.name
 
-        def save(self, *args, **kwargs):
-            if not self.slug:
-                self.slug = slugify(self.name)
-            super().save(*args, **kwargs)
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
 
-        def get_absolute_url(self):
-            # Scrolls to the products section; becomes a real brand filter once products have a brand
-            return f"{reverse('home')}?brand={self.slug}#products"
+    def get_absolute_url(self):
+        # The home page filters its products by this brand's name (Home view, ?brand=)
+        return f"{reverse('home')}?brand={self.slug}#products"
 
 
+# =====================================================================
+# Category
+# =====================================================================
 class Category(models.Model):
     name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
@@ -238,8 +344,8 @@ class Category(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
-    objects = ProductManager()                      # live categories only
-    all_objects = ProductQuerySet.as_manager()      # everything, including deleted
+    objects = SoftDeleteManager()                       # live categories only
+    all_objects = SoftDeleteQuerySet.as_manager()       # everything, including deleted
 
     class Meta:
         ordering = ['sort_order', 'name']
@@ -260,99 +366,110 @@ class Category(models.Model):
         self.deleted_at = None
         self.save(update_fields=['deleted_at', 'updated_at'])
 
+    def get_absolute_url(self):
+        # The home page pre-selects this category's chip (Home view, ?category=)
+        return f"{reverse('home')}?category={self.slug}#products"
+
     def __str__(self):
         return self.name
 
 
+# =====================================================================
+# Orders
+# =====================================================================
 class Order(models.Model):
-        class Status(models.TextChoices):
-            PENDING = 'pending', 'Pending'
-            PAID = 'paid', 'Paid'
-            PROCESSING = 'processing', 'Processing'
-            SHIPPED = 'shipped', 'Shipped'
-            DELIVERED = 'delivered', 'Delivered'
-            CANCELLED = 'cancelled', 'Cancelled'
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PAID = 'paid', 'Paid'
+        PROCESSING = 'processing', 'Processing'
+        SHIPPED = 'shipped', 'Shipped'
+        DELIVERED = 'delivered', 'Delivered'
+        CANCELLED = 'cancelled', 'Cancelled'
 
-        class PaymentMethod(models.TextChoices):
-            MPESA = 'mpesa', 'M-Pesa'
+    class PaymentMethod(models.TextChoices):
+        MPESA = 'mpesa', 'M-Pesa'
 
-        reference = models.CharField(max_length=12, unique=True, editable=False)
-        user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
-                                 null=True, blank=True, related_name='orders')
+    reference = models.CharField(max_length=12, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                             null=True, blank=True, related_name='orders')
 
-        full_name = models.CharField(max_length=150)
-        email = models.EmailField()
-        phone = models.CharField(max_length=20, validators=[phone_validator])
-        address = models.CharField(max_length=255)
-        city = models.CharField(max_length=100)
-        county = models.CharField(max_length=100, blank=True)
-        notes = models.TextField(blank=True)
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField()
+    phone = models.CharField(max_length=20, validators=[phone_validator])
+    address = models.CharField(max_length=255)
+    city = models.CharField(max_length=100)
+    county = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
 
-        payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices,
-                                          default=PaymentMethod.MPESA)
-        status = models.CharField(max_length=12, choices=Status.choices,
-                                  default=Status.PENDING, db_index=True)
+    payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices,
+                                      default=PaymentMethod.MPESA)
+    status = models.CharField(max_length=12, choices=Status.choices,
+                              default=Status.PENDING, db_index=True)
 
-        subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-        delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-        total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
-        # ---------- M-Pesa payment tracking ----------
-        mpesa_checkout_request_id = models.CharField(max_length=100, blank=True, db_index=True)
-        mpesa_merchant_request_id = models.CharField(max_length=100, blank=True)
-        mpesa_receipt = models.CharField(max_length=30, blank=True)
-        payment_result_code = models.IntegerField(null=True, blank=True)  # 0 = success
-        payment_result_desc = models.CharField(max_length=255, blank=True)
-        paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-        paid_at = models.DateTimeField(null=True, blank=True)
+    # ---------- M-Pesa payment tracking ----------
+    mpesa_checkout_request_id = models.CharField(max_length=100, blank=True, db_index=True)
+    mpesa_merchant_request_id = models.CharField(max_length=100, blank=True)
+    mpesa_receipt = models.CharField(max_length=30, blank=True)
+    payment_result_code = models.IntegerField(null=True, blank=True)  # 0 = success
+    payment_result_desc = models.CharField(max_length=255, blank=True)
+    paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
 
-        created_at = models.DateTimeField(auto_now_add=True)
-        updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
-        class Meta:
-            ordering = ['-created_at']
-            constraints = [
-                models.UniqueConstraint(
-                    fields=['mpesa_receipt'],
-                    condition=~models.Q(mpesa_receipt=''),
-                    name='unique_mpesa_receipt_when_set',
-                ),
-            ]
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['mpesa_receipt'],
+                condition=~models.Q(mpesa_receipt=''),
+                name='unique_mpesa_receipt_when_set',
+            ),
+        ]
 
-        def save(self, *args, **kwargs):
-            if not self.reference:
-                self.reference = 'EH-' + get_random_string(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')
-            # Marking an order Paid (in the admin, say) always stamps the time
-            if self.status == self.Status.PAID and not self.paid_at:
-                self.paid_at = timezone.now()
-            super().save(*args, **kwargs)
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            self.reference = 'EH-' + get_random_string(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')
+        # Marking an order Paid (in the admin, say) always stamps the time
+        if self.status == self.Status.PAID and not self.paid_at:
+            self.paid_at = timezone.now()
+        super().save(*args, **kwargs)
 
-        @property
-        def is_paid(self):
-            return self.paid_at is not None
+    @property
+    def is_paid(self):
+        return self.paid_at is not None
 
-        @property
-        def payment_state(self):
-            """'paid', 'failed', 'waiting' (prompt sent, no answer yet) or 'unpaid' (no prompt sent)."""
-            if self.is_paid:
-                return 'paid'
-            if self.payment_result_code not in (None, 0):
-                return 'failed'
-            return 'waiting' if self.mpesa_checkout_request_id else 'unpaid'
+    @property
+    def payment_state(self):
+        """'paid', 'failed', 'waiting' (prompt sent, no answer yet) or 'unpaid' (no prompt sent)."""
+        if self.is_paid:
+            return 'paid'
+        if self.payment_result_code not in (None, 0):
+            return 'failed'
+        return 'waiting' if self.mpesa_checkout_request_id else 'unpaid'
+
+    def __str__(self):
+        return self.reference
+
 
 class OrderItem(models.Model):
-        order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
-        product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True,
-                                    related_name='order_items')
-        # Copied at purchase time, so later edits to the product never change old orders
-        product_name = models.CharField(max_length=150)
-        unit_price = models.DecimalField(max_digits=10, decimal_places=2)
-        size = models.CharField(max_length=100, blank=True)
-        quantity = models.PositiveIntegerField(default=1)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='order_items')
+    # Copied at purchase time, so later edits to the product never change old orders
+    product_name = models.CharField(max_length=150)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    size = models.CharField(max_length=100, blank=True)
+    quantity = models.PositiveIntegerField(default=1)
 
-        @property
-        def line_total(self):
-            return self.unit_price * self.quantity
+    @property
+    def line_total(self):
+        return self.unit_price * self.quantity
 
-        def __str__(self):
-            return f"{self.quantity} x {self.product_name}"
+    def __str__(self):
+        return f"{self.quantity} x {self.product_name}"

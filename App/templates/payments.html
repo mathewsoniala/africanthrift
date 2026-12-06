@@ -1,0 +1,146 @@
+{% extends "navbar.html" %}
+
+{% block body %}
+<style>
+    .pay-top { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
+    .pay-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-accent); margin: 0 0 0.6rem; }
+
+    .pay-method { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
+    .pay-method-icon {
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        background: #e6f4ea;
+        color: #1e6b3a;
+        font-size: 1.1rem;
+    }
+    .pay-method strong { display: block; font-size: 0.95rem; }
+    .pay-method span { font-size: 0.8rem; color: var(--pf-muted); }
+
+    .pay-form .form-label { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
+    .pay-form .form-control { border-radius: 10px; border-color: var(--pf-line); font-size: 0.9rem; }
+    .pay-form .form-control:focus { border-color: var(--pf-accent); box-shadow: 0 0 0 0.2rem rgba(63, 111, 149, 0.15); }
+    .pay-error { color: #b3372d; font-size: 0.8rem; margin-top: 0.25rem; }
+    .pay-hint { font-size: 0.8rem; color: var(--pf-muted); margin: 0.75rem 0 0; }
+
+    .pay-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .pay-stat { padding: 0.8rem 0.9rem; border-radius: 12px; background: var(--pf-soft); }
+    .pay-stat span { display: block; font-size: 0.75rem; color: var(--pf-muted); }
+    .pay-stat strong { font-size: 1.15rem; }
+
+    .pay-table-wrap { overflow-x: auto; }
+    .pay-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .pay-table th {
+        text-align: left;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--pf-muted);
+        border-bottom: 1px solid var(--pf-ink);
+        white-space: nowrap;
+    }
+    .pay-table td { padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--pf-line); vertical-align: middle; }
+    .pay-table td.num, .pay-table th.num { text-align: right; white-space: nowrap; }
+    .pay-table small { display: block; color: var(--pf-muted); font-size: 0.75rem; }
+
+    @media (max-width: 767.98px) {
+        .pay-top { grid-template-columns: 1fr; }
+    }
+</style>
+<div class="container px-4">
+    `<div class="acct-head">
+        <h1 class="acct-title">Payments</h1>
+        <p class="acct-sub">Pay with M-Pesa and see every payment you have made.</p>
+    </div>
+
+    <div class="pay-top">
+        <section class="acct-card" aria-labelledby="payMethodTitle">
+            <p class="pay-label" id="payMethodTitle">Payment method</p>
+
+            <div class="pay-method">
+                <div class="pay-method-icon"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i></div>
+                <div>
+                    <strong>M-Pesa</strong>
+                    <span>{% if request.user.phone %}Number on file: {{ request.user.phone }}{% else %}No number saved yet{% endif %}</span>
+                </div>
+            </div>
+
+            <form method="post" class="pay-form" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    {% for e in field.errors %}<div class="pay-error">{{ e }}</div>{% endfor %}
+                {% endfor %}
+                <button type="submit" class="acct-btn acct-btn--primary mt-3">Save number</button>
+                <p class="pay-hint">Checkout fills this number in for you. You can still change it when you pay. We never store your M-Pesa PIN.</p>
+            </form>
+        </section>
+
+        <section class="acct-card" aria-labelledby="payStatsTitle">
+            <p class="pay-label" id="payStatsTitle">Summary</p>
+            <div class="pay-stats">
+                <div class="pay-stat"><span>Total paid</span><strong>KES {{ total_paid|floatformat:"0g" }}</strong></div>
+                <div class="pay-stat"><span>Paid orders</span><strong>{{ paid_count }}</strong></div>
+            </div>
+        </section>
+    </div>
+
+    <section class="acct-card" aria-labelledby="payHistoryTitle">
+        <p class="pay-label" id="payHistoryTitle">Payment history</p>
+
+        {% if payments %}
+        <div class="pay-table-wrap">
+            <table class="pay-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Order</th>
+                        <th scope="col">M-Pesa receipt</th>
+                        <th scope="col" class="num">Amount</th>
+                        <th scope="col">Status</th>
+                        <th scope="col"><span class="visually-hidden">Action</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in payments %}
+                    <tr>
+                        <td>{{ order.paid_at|default:order.created_at|date:"d M Y" }}<small>{{ order.paid_at|default:order.created_at|date:"H:i" }}</small></td>
+                        <td>{{ order.reference }}</td>
+                        <td>{% if order.mpesa_receipt and order.is_paid %}{{ order.mpesa_receipt }}{% else %}&ndash;{% endif %}</td>
+                        <td class="num">KES {{ order.total|floatformat:"0g" }}</td>
+                        <td>
+                            {% with state=order.payment_state %}
+                                <span class="acct-badge acct-badge--{{ state }}">{% if state == 'paid' %}Paid{% elif state == 'failed' %}Failed{% elif state == 'waiting' %}Waiting{% else %}Not paid{% endif %}</span>
+                                {# Only show M-Pesa's own message for failed payments, never internal notes #}
+                                {% if state == 'failed' and order.payment_result_desc %}<small>{{ order.payment_result_desc }}</small>{% endif %}
+                            {% endwith %}
+                        </td>
+                        <td class="num">
+                            {% if order.is_paid %}
+                                {# If your receipt URL has a different name, change 'order_receipt' here #}
+                                <a href="{% url 'order_receipt' order.reference %}" class="acct-btn">Receipt</a>
+                            {% elif order.status != 'cancelled' %}
+                                <a href="{% url 'order_pay' order.reference %}" class="acct-btn acct-btn--primary">{% if order.payment_state == 'waiting' %}Check{% else %}Pay{% endif %}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="acct-empty">
+            <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
+            <p class="mb-0">No payments yet. They will show up here after your first order.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

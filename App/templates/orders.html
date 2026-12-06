@@ -1,0 +1,377 @@
+{% extends "navbar.html" %}
+
+{% block body %}
+<style>
+    /* Everything is scoped to .ord-page, so other account pages are not affected */
+    .ord-page {
+        --pf-ink: #1f2a37;
+        --pf-muted: #6b7a8c;
+        --pf-line: #e6ebf1;
+        --pf-soft: #f3f6fa;
+        --pf-accent: #3f6f95;
+        --pf-accent-dark: #345d7e;
+        --pf-tile: #eef3f8;           /* thumbnail backdrop */
+        --pf-icon: #b8c3cf;           /* placeholder icon */
+
+        background: #f6f8fb;
+        padding: 2.25rem 0 3.5rem;
+        min-height: calc(100vh - 140px);
+        color: var(--pf-ink);
+    }
+
+    .ord-page .container { max-width: 880px; }
+
+    /* ---------- Page heading ---------- */
+    .ord-page .acct-head { margin-bottom: 1.25rem; }
+    .ord-page .acct-title { margin: 0; font-size: 1.7rem; font-weight: 800; letter-spacing: -0.01em; }
+    .ord-page .acct-sub { margin: 0.3rem 0 0; color: var(--pf-muted); font-size: 0.95rem; }
+
+    /* ---------- Filter chips ---------- */
+    .ord-page .acct-chips {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+        padding-bottom: 0.25rem;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .ord-page .acct-chips::-webkit-scrollbar { display: none; }
+
+    .ord-page .acct-chip {
+        flex: 0 0 auto;
+        padding: 0.4rem 1.05rem;
+        border: 1px solid var(--pf-line);
+        border-radius: 50rem;
+        background: #fff;
+        color: var(--pf-muted);
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ord-page .acct-chip:hover { border-color: #c5d0dc; color: var(--pf-ink); }
+    .ord-page .acct-chip:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+    .ord-page .acct-chip.is-active { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
+
+    /* ---------- Cards ---------- */
+    .ord-page .acct-card {
+        position: relative;
+        overflow: hidden;
+        padding: 1.25rem 1.35rem;
+        border: 1px solid var(--pf-line);
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.04);
+        transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+    }
+
+    /* A thin coloured edge that tells the status at a glance */
+    .ord-page .acct-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 4px;
+        background: transparent;
+    }
+
+    .ord-page .acct-card:has(.acct-badge--pending)::before    { background: #e9b44c; }
+    .ord-page .acct-card:has(.acct-badge--paid)::before       { background: #4fae8a; }
+    .ord-page .acct-card:has(.acct-badge--processing)::before { background: #5b93c4; }
+    .ord-page .acct-card:has(.acct-badge--shipped)::before    { background: #7b80d1; }
+    .ord-page .acct-card:has(.acct-badge--delivered)::before  { background: #3f9a67; }
+    .ord-page .acct-card:has(.acct-badge--cancelled)::before  { background: #d98585; }
+
+    @media (hover: hover) {
+        .ord-page .ord-list .acct-card:hover {
+            transform: translateY(-3px);
+            border-color: #d3dce6;
+            box-shadow: 0 18px 32px -22px rgba(31, 42, 55, 0.35);
+        }
+    }
+
+    .ord-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    /* ---------- Order header ---------- */
+    .ord-top {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.6rem;
+        padding-bottom: 0.9rem;
+        border-bottom: 1px solid var(--pf-line);
+    }
+
+    .ord-ref { font-weight: 800; font-size: 1rem; letter-spacing: 0.02em; }
+    .ord-date { font-size: 0.8rem; color: var(--pf-muted); margin-top: 0.1rem; }
+
+    /* ---------- Status badges ---------- */
+    .ord-page .acct-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.28rem 0.8rem;
+        border-radius: 50rem;
+        background: var(--pf-soft);
+        color: var(--pf-muted);
+        font-size: 0.76rem;
+        font-weight: 700;
+    }
+
+    .ord-page .acct-badge::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .ord-page .acct-badge--pending    { background: #fff4dc; color: #8a5a00; }
+    .ord-page .acct-badge--paid       { background: #e3f4ec; color: #1d6b4a; }
+    .ord-page .acct-badge--processing { background: #e4effa; color: #2a5f8f; }
+    .ord-page .acct-badge--shipped    { background: #e8e9fb; color: #4a4fa3; }
+    .ord-page .acct-badge--delivered  { background: #dff3e6; color: #1c6a3b; }
+    .ord-page .acct-badge--cancelled  { background: #fdeaea; color: #a63a3a; }
+
+    /* ---------- Items ---------- */
+    .ord-items { list-style: none; margin: 0; padding: 0; }
+
+    .ord-item {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        padding: 0.8rem 0;
+        border-bottom: 1px solid var(--pf-line);
+    }
+
+    .ord-item:last-child { border-bottom: 0; }
+
+    .ord-thumb {
+        flex: 0 0 62px;
+        width: 62px;
+        height: 62px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 14px;
+        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-tile) 100%);
+        color: var(--pf-icon);
+        overflow: hidden;
+    }
+
+    .ord-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
+
+    .ord-info { flex: 1; min-width: 0; }
+
+    .ord-name {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 700;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    .ord-meta { font-size: 0.78rem; color: var(--pf-muted); margin: 0.15rem 0 0; }
+    .ord-line { font-size: 0.9rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    /* ---------- Total and actions ---------- */
+    .ord-bottom {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--pf-line);
+    }
+
+    .ord-total { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .ord-total small { margin-right: 0.45rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--pf-muted); }
+
+    .ord-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+    .ord-page .acct-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.55rem 1.1rem;
+        border: 1px solid #cfd8e2;
+        border-radius: 10px;
+        background: #fff;
+        color: var(--pf-ink);
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .ord-page .acct-btn:hover { background: var(--pf-soft); border-color: var(--pf-ink); color: var(--pf-ink); }
+    .ord-page .acct-btn:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+
+    .ord-page .acct-btn--primary { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
+    .ord-page .acct-btn--primary:hover { background: var(--pf-accent-dark); border-color: var(--pf-accent-dark); color: #fff; }
+
+    /* ---------- Payment note ---------- */
+    .ord-note {
+        margin: 0.9rem 0 0;
+        padding: 0.65rem 0.85rem;
+        border-radius: 10px;
+        background: #fff9ea;
+        color: #7a5a14;
+        font-size: 0.8rem;
+        line-height: 1.45;
+    }
+
+    /* ---------- Pager ---------- */
+    .ord-page .acct-pager {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 1rem;
+        margin-top: 1.5rem;
+        color: var(--pf-muted);
+        font-size: 0.85rem;
+    }
+
+    /* ---------- Empty state ---------- */
+    .ord-page .acct-empty {
+        padding: 3.25rem 1.5rem;
+        text-align: center;
+        color: var(--pf-muted);
+    }
+
+    .ord-page .acct-empty > i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 1rem;
+        border-radius: 50%;
+        background: var(--pf-tile);
+        color: #9aaabb;
+        font-size: 1.7rem;
+    }
+
+    @media (max-width: 575.98px) {
+        .ord-page { padding-top: 1.5rem; }
+        .ord-page .acct-card { padding: 1.05rem 1rem 1.05rem 1.15rem; }
+        .ord-bottom { flex-direction: column; align-items: stretch; }
+        .ord-actions .acct-btn { flex: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ord-page .acct-card, .ord-page .acct-chip, .ord-page .acct-btn { transition: none; }
+        .ord-page .ord-list .acct-card:hover { transform: none; }
+    }
+</style>
+
+<div class="ord-page">
+<div class="container px-4">
+    <div class="acct-head">
+        <h1 class="acct-title">My orders</h1>
+        <p class="acct-sub">Track your orders, finish a payment or download a receipt.</p>
+    </div>
+
+    <div class="acct-chips" role="group" aria-label="Filter orders">
+        {% for key, label in filters %}
+            <a href="?show={{ key }}" class="acct-chip{% if key == show %} is-active{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </div>
+
+    {% if page_obj %}
+    <div class="ord-list">
+        {% for order in page_obj %}
+        <article class="acct-card" aria-label="Order {{ order.reference }}">
+            <div class="ord-top">
+                <div>
+                    <div class="ord-ref">{{ order.reference }}</div>
+                    <div class="ord-date">Placed {{ order.created_at|date:"d M Y, H:i" }}</div>
+                </div>
+                <span class="acct-badge acct-badge--{{ order.status }}">{{ order.get_status_display }}</span>
+            </div>
+
+            <ul class="ord-items">
+                {% for item in order.items.all %}
+                <li class="ord-item">
+                    <div class="ord-thumb">
+                        {% if item.product and item.product.image %}
+                            <img src="{{ item.product.image.url }}" alt="" loading="lazy"
+                                 onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                            <i class="fa-solid fa-shoe-prints" hidden aria-hidden="true"></i>
+                        {% else %}
+                            <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
+                        {% endif %}
+                    </div>
+                    <div class="ord-info">
+                        <p class="ord-name">{{ item.product_name }}</p>
+                        <p class="ord-meta">{% if item.size %}Size {{ item.size }} &middot; {% endif %}Qty {{ item.quantity }}</p>
+                    </div>
+                    <div class="ord-line">KES {{ item.line_total|floatformat:"0g" }}</div>
+                </li>
+                {% endfor %}
+            </ul>
+
+            <div class="ord-bottom">
+                <div class="ord-total"><small>Total</small>KES {{ order.total|floatformat:"0g" }}</div>
+
+                <div class="ord-actions">
+                    {% if order.is_paid %}
+                        <a href="{% url 'order_confirmation' order.reference %}" class="acct-btn">View order</a>
+                        {# If your receipt URL has a different name, change 'order_receipt' here #}
+                        <a href="{% url 'order_receipt' order.reference %}" class="acct-btn acct-btn--primary">
+                            <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i>Receipt
+                        </a>
+                    {% elif order.status != 'cancelled' %}
+                        <a href="{% url 'order_pay' order.reference %}" class="acct-btn acct-btn--primary">
+                            {% if order.payment_state == 'waiting' %}Check payment{% else %}Complete payment{% endif %}
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if not order.is_paid and order.status != 'cancelled' %}
+                <p class="ord-note">
+                    {% if order.payment_state == 'waiting' %}Waiting for your M-Pesa payment.
+                    {% elif order.payment_state == 'failed' %}The last payment attempt did not go through. You can try again.
+                    {% else %}Payment has not been started yet.{% endif %}
+                    Items stay available only while they are unsold.
+                </p>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="acct-pager" aria-label="Orders pages">
+        {% if page_obj.has_previous %}
+            <a class="acct-btn" href="?show={{ show }}&page={{ page_obj.previous_page_number }}">Previous</a>
+        {% endif %}
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+            <a class="acct-btn" href="?show={{ show }}&page={{ page_obj.next_page_number }}">Next</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="acct-card acct-empty">
+        <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+        {% if show == 'all' %}
+            <p class="mb-3">You have not placed any orders yet.</p>
+            <a href="{% url 'home' %}#products" class="acct-btn acct-btn--primary">Browse shoes</a>
+        {% else %}
+            <p class="mb-0">No orders in this view.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}
