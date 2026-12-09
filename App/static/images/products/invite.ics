@@ -1,0 +1,41 @@
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:REQUEST
+BEGIN:VTIMEZONE
+TZID:Africa/Nairobi
+X-LIC-LOCATION:Africa/Nairobi
+BEGIN:STANDARD
+TZOFFSETFROM:+0300
+TZOFFSETTO:+0300
+TZNAME:GMT+3
+DTSTART:19700101T000000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=Africa/Nairobi:20261208T070000
+DTEND;TZID=Africa/Nairobi:20261208T093000
+DTSTAMP:20261207T135648Z
+ORGANIZER;CN=Moses Ndwiga:mailto:mndwiga@cemastea.ac.ke
+UID:2lth0tnarv8o1ovkui3t254qha@google.com
+ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=
+ TRUE;CN=mathewsonialaodoyo@gmail.com;X-NUM-GUESTS=0:mailto:mathewsonialaodo
+ yo@gmail.com
+X-GOOGLE-CONFERENCE:https://meet.google.com/zcw-wtpc-mpm
+X-MICROSOFT-CDO-OWNERAPPTID:-2096175422
+CREATED:20261207T134902Z
+DESCRIPTION:-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~
+ :~:~:~:~:~:~:~:~::~:~::-\nJoin with Google Meet: https://meet.google.com/zc
+ w-wtpc-mpm\nOr dial: (US) +1 917-336-8651 PIN: 374493962#\n\nLearn more abo
+ ut Meet at: https://support.google.com/a/users/answer/9282720\n\nPlease do 
+ not edit this section.\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~
+ :~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-
+LAST-MODIFIED:20261207T135647Z
+LOCATION:https://meet.google.com/zcw-wtpc-mpm
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:DLP COHORT 5 INTERN INTERVIEW
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR
