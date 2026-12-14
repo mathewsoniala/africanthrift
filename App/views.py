@@ -10,8 +10,12 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.core.validators import validate_email
 from django.db import transaction
-
+from django.db.models import Q, Sum
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -26,19 +30,10 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from .forms import CheckoutForm, SignUpForm
+from .forms import AddressForm, CheckoutForm, MpesaNumberForm, SignUpForm
 from .models import *
 from .mpesa import MpesaError, stk_push
 from .utils import normalize_kenyan_phone
-
-
-
-from django.core.paginator import Paginator
-from django.db.models import Q, Sum
-
-from .forms import AddressForm, MpesaNumberForm
-
-
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +150,7 @@ def Home(request):
     })
 
 
+
 def Products(request):
     return render(request, 'products.html', {"products": Product.objects.all()})
 
@@ -191,7 +187,7 @@ def ProductAvailability(request):
 
     'available' = still on sale (anything missing from it was sold or removed).
     'on_hold'   = on sale, but another customer is paying for it right now."""
-    ids = [int(i) for i in request.GET.get('ids', '').split(',') if i.strip().isdigit()][:300]
+    ids = [int(i) for i in request.GET.get('ids', '').split(',') if i.strip().isdecimal()][:300]
     live = Product.objects.filter(pk__in=ids)
     response = JsonResponse({
         'available': list(live.values_list('pk', flat=True)),
@@ -222,15 +218,19 @@ STORES = [
 
 def About(request):
     if request.method == "POST":
-        name = request.POST.get("name", "").strip()
+        name = request.POST.get("name", "").strip()[:150]
         email = request.POST.get("email", "").strip()
-        business = request.POST.get("business", "").strip()
+        business = request.POST.get("business", "").strip()[:200]
+        try:
+            validate_email(email)
+        except ValidationError:
+            email = ""
 
         if name and email and business:
-            # TODO: save to a SellerApplication model or email it to yourself
+            SellerApplication.objects.create(name=name, email=email, business=business)
             messages.success(request, "Thanks! We've received your application and will be in touch soon.")
         else:
-            messages.error(request, "Please fill in your name, email, and business name.")
+            messages.error(request, "Please fill in your name, a valid email, and business name.")
         return redirect(f"{reverse('about')}#seller")
 
     return render(request, 'about.html', {
@@ -245,8 +245,8 @@ CUSTOMER_CARE_FAQS = [
     {"q": "How long does delivery take?", "a": "Standard delivery takes 3-5 business days. Express delivery takes 1-2 business days."},
     {"q": "Can I change or cancel my order?", "a": "Yes, within 1 hour of placing it. Contact us as soon as possible and we'll help."},
     {"q": "Are your products authentic?", "a": "Yes. Every item is sourced directly from the brand or an authorized distributor."},
-    {"q": "Which payment methods do you accept?", "a": "We accept major cards and mobile payments. All payments are encrypted."},
-    {"q": "How do I track my order?", "a": "You'll receive a tracking link by email once your order ships."},
+    {"q": "Which payment methods do you accept?", "a": "We accept M-Pesa. You'll get a payment prompt on your phone at checkout."},
+    {"q": "How do I track my order?", "a": "Sign in and open My Orders to see your order."},
 ]
 
 SIZE_GUIDE = [
@@ -269,6 +269,7 @@ def CustomerCare(request):
 # ---------- Checkout ----------
 DELIVERY_FEE = Decimal('0')     # set your delivery price here, e.g. Decimal('300')
 MAX_QTY = 1                     # each listing is a single pair; keep in step with MAX_QTY in cart_modal.html
+PROMPT_COOLDOWN = 60            # seconds between prompts for one order or one phone
 
 
 class _HoldFailed(Exception):
@@ -299,7 +300,7 @@ def _build_order_lines(cart_json, user):
     for entry in raw[:50]:
         try:
             product = Product.objects.get(pk=int(entry.get('id')))
-        except (AttributeError, TypeError, ValueError, Product.DoesNotExist):
+        except (AttributeError, TypeError, ValueError, OverflowError, Product.DoesNotExist):
             return [], "An item in your cart is no longer available. Please remove it and try again."
         if product.pk in seen:                  # the same pair can only be ordered once
             continue
@@ -311,7 +312,7 @@ def _build_order_lines(cart_json, user):
 
         try:
             qty = max(1, min(MAX_QTY, int(entry.get('qty', 1))))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             qty = 1
         lines.append({
             'product': product,
@@ -362,15 +363,39 @@ def _sold_message(names):
             "Please remove it from your cart and place a new order.")
 
 
+def _cooldown_keys(order):
+    return [f"stk_order_{order.pk}", f"stk_phone_{order.phone}"]
+
+
+def _start_cooldown(order):
+    """False if a prompt went to this order or phone moments ago."""
+    taken = []
+    for key in _cooldown_keys(order):
+        if not cache.add(key, 1, PROMPT_COOLDOWN):
+            cache.delete_many(taken)
+            return False
+        taken.append(key)
+    return True
+
+
 def _send_stk_push(order):
     """Ask M-Pesa to prompt the customer's phone. Returns an error message, or None on success."""
+    if order.status == Order.Status.CANCELLED:
+        return "This order was cancelled. Please place a new one."
+    if order.mpesa_receipt:      # money already arrived, e.g. an amount mismatch
+        return "We already received a payment for this order. Please contact us."
+
     # Don't ask anyone to pay for a pair that has just been sold
     gone = _sold_out_items(order)
     if gone:
         return _sold_message(gone)
 
+    if not _start_cooldown(order):
+        return "A payment prompt was just sent. Please answer it, or wait a minute and try again."
+
     # Lock the pairs first: only one customer at a time can be asked to pay for a pair
     if not _hold_items(order):
+        cache.delete_many(_cooldown_keys(order))
         gone = _sold_out_items(order)
         if gone:
             return _sold_message(gone)
@@ -384,9 +409,13 @@ def _send_stk_push(order):
     try:
         result = stk_push(order.phone, order.total, order.reference)
     except MpesaError as exc:
-        Product.all_objects.release(order)      # the prompt never went out, free the pairs
+        if not exc.maybe_sent:   # only free the pairs if no prompt can be open
+            Product.all_objects.release(order)
+            cache.delete_many(_cooldown_keys(order))
         return str(exc)
 
+    # Keep every ID, so a late callback for an older prompt still finds the order
+    PaymentAttempt.objects.create(order=order, checkout_request_id=result['checkout_request_id'])
     order.mpesa_checkout_request_id = result['checkout_request_id']
     order.mpesa_merchant_request_id = result['merchant_request_id']
     order.payment_result_code = None          # clear any earlier failure
@@ -481,23 +510,39 @@ def MpesaCallback(request, secret):
         raise Http404
 
     try:
-        data = json.loads(request.body)
-        callback = data['Body']['stkCallback']
-        checkout_id = callback['CheckoutRequestID']
+        callback = json.loads(request.body)['Body']['stkCallback']
+        checkout_id = str(callback['CheckoutRequestID'] or '')
         result_code = int(callback['ResultCode'])
         result_desc = str(callback.get('ResultDesc', ''))[:255]
-    except (ValueError, KeyError, TypeError):
+        items = {i.get('Name'): i.get('Value')
+                 for i in (callback.get('CallbackMetadata') or {}).get('Item', [])
+                 if isinstance(i, dict)}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return HttpResponseBadRequest("Bad payload")
+    if not checkout_id:          # '' would match orders that never had a prompt
         return HttpResponseBadRequest("Bad payload")
 
+    receipt = str(items.get('MpesaReceiptNumber') or '')[:30]
     accepted = JsonResponse({'ResultCode': 0, 'ResultDesc': 'Accepted'})
 
     with transaction.atomic():
-        order = (Order.objects.select_for_update()
-                 .filter(mpesa_checkout_request_id=checkout_id).first())
+        attempt = PaymentAttempt.objects.filter(checkout_request_id=checkout_id).first()
+        lookup = ({'pk': attempt.order_id} if attempt
+                  else {'mpesa_checkout_request_id': checkout_id})   # orders made before this change
+        order = Order.objects.select_for_update().filter(**lookup).first()
+
         if order is None:
-            logger.warning("M-Pesa callback for unknown CheckoutRequestID %s", checkout_id)
+            logger.error("M-Pesa callback for unknown request %s (result %s, receipt %s)",
+                         checkout_id, result_code, receipt or '-')
             return accepted
-        if order.is_paid:                       # Safaricom can send the same callback twice
+
+        if order.is_paid:        # Safaricom can send the same callback twice
+            if result_code == 0 and receipt and receipt != order.mpesa_receipt:
+                logger.error("Order %s paid twice. Refund receipt %s", order.reference, receipt)
+            return accepted
+
+        # An older prompt failing must not undo a newer one that is still open
+        if result_code != 0 and checkout_id != order.mpesa_checkout_request_id:
             return accepted
 
         order.payment_result_code = result_code
@@ -505,21 +550,18 @@ def MpesaCallback(request, secret):
         fields = ['payment_result_code', 'payment_result_desc', 'updated_at']
 
         if result_code == 0:
-            items = {i.get('Name'): i.get('Value')
-                     for i in (callback.get('CallbackMetadata') or {}).get('Item', [])
-                     if isinstance(i, dict)}
             try:
                 amount = Decimal(str(items.get('Amount')))
             except (InvalidOperation, TypeError):
                 amount = None
 
-            order.mpesa_receipt = str(items.get('MpesaReceiptNumber', ''))[:30]
+            order.mpesa_receipt = receipt
             order.paid_amount = amount
             fields += ['mpesa_receipt', 'paid_amount']
 
             # Only mark Paid if M-Pesa received at least what we asked for
             required = order.total.quantize(Decimal('1'), rounding=ROUND_HALF_UP)
-            if amount is not None and amount >= required:
+            if amount is not None and amount.is_finite() and amount >= required:
                 order.status = Order.Status.PAID
                 order.paid_at = timezone.now()
                 fields += ['status', 'paid_at']
@@ -527,8 +569,7 @@ def MpesaCallback(request, secret):
                 # Payment confirmed: take the pairs off sale so they leave the shop
                 # (this also clears the payment hold)
                 if _mark_items_sold(order):
-                    # Safety net: the hold should make this impossible, but if it ever
-                    # happens (e.g. a payment arriving after the hold ran out), flag it
+                    # Safety net: e.g. a payment arriving after the hold ran out
                     order.payment_result_desc = 'Paid, but an item was already sold. Refund this customer.'
                     logger.error("Order %s contains an item that was already sold", order.reference)
             else:
@@ -538,6 +579,7 @@ def MpesaCallback(request, secret):
         else:
             # Cancelled, wrong PIN, timed out...: free the pairs so others can buy them
             Product.all_objects.release(order)
+            cache.delete_many(_cooldown_keys(order))     # let them retry at once
 
         order.save(update_fields=fields)
 
@@ -749,4 +791,3 @@ def MyPayments(request):
         'paid_count': paid.count(),
         'total_paid': total_paid,
     })
-

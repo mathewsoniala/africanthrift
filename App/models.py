@@ -1,14 +1,13 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
-from django.utils import timezone
-
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
 
@@ -54,6 +53,18 @@ class SoftDeleteManager(models.Manager):
 # =====================================================================
 # User
 # =====================================================================
+class UserQuerySet(models.QuerySet):
+    def delete(self):
+        # Without this, "Delete selected users" in the admin removes the rows for good
+        now = timezone.now()
+        count = self.update(deleted_at=now, is_active=False, updated_at=now)
+        return count, {self.model._meta.label: count}
+
+
+class SoftDeleteUserManager(UserManager.from_queryset(UserQuerySet)):
+    pass      # a named class, so migrations can import it
+
+
 class User(AbstractUser):
     class Role(models.TextChoices):
         CUSTOMER = 'customer', 'Customer'
@@ -100,6 +111,7 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
+    objects = SoftDeleteUserManager()
     REQUIRED_FIELDS = ['email', 'first_name', 'last_name']   # asked by createsuperuser
 
     # ---------- Role helpers ----------
@@ -174,7 +186,7 @@ class ProductQuerySet(SoftDeleteQuerySet):
                            reserved_order=None, reserved_until=None,
                            updated_at=timezone.now())
 
-    # ---------- Payment hold (stops two customers paying for the same pair) ----------
+    # ---------- Payment hold (stops two orders being paid for the same pair) ----------
     def on_hold(self):
         """Products that someone is being asked to pay for right now."""
         return self.filter(reserved_until__gt=timezone.now())
@@ -182,22 +194,16 @@ class ProductQuerySet(SoftDeleteQuerySet):
     def reserve(self, order, minutes=PAYMENT_HOLD_MINUTES):
         """Lock these products for `order`. Returns how many were locked.
 
-        A product can be locked only if nobody else holds it: it is free, its old
-        hold has run out, or the hold belongs to this order (or to another unpaid
-        order of the same customer, e.g. after they went back and checked out again).
+        A product can be locked only if it is free, its old hold has run out, or
+        this same order already holds it. Another order of the same customer cannot
+        take it over, because its M-Pesa prompt may still be open.
         This is one UPDATE statement, so the database decides the winner when two
         customers try at the same moment."""
         now = timezone.now()
-        own_orders = [order.pk]
-        if order.user_id:
-            own_orders += list(
-                Order.objects.filter(user_id=order.user_id, paid_at__isnull=True)
-                .values_list('pk', flat=True))
-
         return (self.filter(deleted_at__isnull=True)
                 .filter(Q(reserved_until__isnull=True)
                         | Q(reserved_until__lte=now)
-                        | Q(reserved_order__in=own_orders))
+                        | Q(reserved_order=order))
                 .update(reserved_order=order,
                         reserved_until=now + timedelta(minutes=minutes)))
 
@@ -212,12 +218,15 @@ class ProductManager(SoftDeleteManager):
 
 
 class Product(models.Model):
+    # Changed only by selling, holding, delete() and restore()
+    STOCK_FIELDS = {'deleted_at', 'sold_at', 'reserved_order', 'reserved_until'}
+
     name = models.CharField(max_length=150)
     brand = models.CharField(max_length=80)
     category = models.CharField(max_length=80)
     sizes = models.CharField(max_length=100, help_text="Comma separated, e.g. 40,41,42")
     price = models.DecimalField(max_digits=10, decimal_places=2,
-                                validators=[MinValueValidator(0)])
+                                validators=[MinValueValidator(1)])   # M-Pesa minimum
     image = models.ImageField(upload_to='products/')
     description = models.TextField(blank=True)
 
@@ -265,12 +274,18 @@ class Product(models.Model):
         return bool(self.reserved_until and self.reserved_until > timezone.now())
 
     def save(self, *args, **kwargs):
-        # A brand-new product is never "deleted", "sold" or "on hold", whatever a form submitted
         if self._state.adding:
+            # A brand-new product is never "deleted", "sold" or "on hold"
             self.deleted_at = None
             self.sold_at = None
             self.reserved_order = None
             self.reserved_until = None
+        elif not args and kwargs.get('update_fields') is None:
+            # An ordinary edit (e.g. the admin) must not write back old stock values:
+            # that could put a pair that was just sold back on sale
+            kwargs['update_fields'] = [
+                f.name for f in self._meta.concrete_fields
+                if not f.primary_key and f.name not in self.STOCK_FIELDS]
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -438,6 +453,8 @@ class Order(models.Model):
         # Marking an order Paid (in the admin, say) always stamps the time
         if self.status == self.Status.PAID and not self.paid_at:
             self.paid_at = timezone.now()
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'paid_at'}
         super().save(*args, **kwargs)
 
     @property
@@ -449,7 +466,8 @@ class Order(models.Model):
         """'paid', 'failed', 'waiting' (prompt sent, no answer yet) or 'unpaid' (no prompt sent)."""
         if self.is_paid:
             return 'paid'
-        if self.payment_result_code not in (None, 0):
+        # Any answer that did not mark the order paid, including an amount mismatch
+        if self.payment_result_code is not None:
             return 'failed'
         return 'waiting' if self.mpesa_checkout_request_id else 'unpaid'
 
@@ -473,3 +491,33 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} x {self.product_name}"
+
+
+class PaymentAttempt(models.Model):
+    """One STK prompt. Kept so a late callback can still find its order."""
+    # PROTECT: an order that was asked for money cannot be deleted by accident
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payment_attempts')
+    checkout_request_id = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.order.reference} - {self.checkout_request_id}"
+
+
+# =====================================================================
+# Seller applications (from the Company page)
+# =====================================================================
+class SellerApplication(models.Model):
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    business = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.business} ({self.name})"
