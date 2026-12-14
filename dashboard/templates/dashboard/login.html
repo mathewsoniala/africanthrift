@@ -1,0 +1,82 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sign in · {{ store_name }} Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'dashboard/css/login.css' %}">
+</head>
+<body>
+  <main class="shell">
+
+    <section class="stage" aria-hidden="true">
+      <canvas id="grid"></canvas>
+      <div class="stage-copy">
+        <span class="mark">
+          <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+            <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+            <circle cx="16" cy="16" r="5" fill="currentColor"/>
+          </svg>
+          {{ store_name }}
+        </span>
+        <h2>Everything runs through here.</h2>
+        <p>Orders, stock and M-Pesa payments in one place.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="card">
+        <h1>Welcome back</h1>
+        <p class="sub">Sign in to the admin dashboard.</p>
+
+        {% if lockout_error or form.non_field_errors %}
+          <div class="alert" role="alert">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm-1 4h2v5H9V6zm0 6.5h2v2H9v-2z"/></svg>
+            <span>{% if lockout_error %}{{ lockout_error }}{% else %}{{ form.non_field_errors.0 }}{% endif %}</span>
+          </div>
+        {% endif %}
+
+        <form method="post" id="login-form" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="{{ redirect_field_name }}" value="{{ next }}">
+
+          <div class="field {% if form.username.errors %}has-error{% endif %}">
+            <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% for e in form.username.errors %}<p class="err">{{ e }}</p>{% endfor %}
+          </div>
+
+          <div class="field {% if form.password.errors %}has-error{% endif %}">
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            <div class="pw">
+              {{ form.password }}
+              <button type="button" id="toggle-pw" class="ghost" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <p class="hint" id="caps" hidden>Caps Lock is on.</p>
+            {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+          </div>
+
+          <label class="check">
+            {{ form.remember_me }}
+            <span class="box" aria-hidden="true"></span>
+            <span>{{ form.remember_me.label }}</span>
+          </label>
+
+          <button type="submit" class="cta" id="submit">
+            <span class="cta-label">Sign in</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </form>
+
+        <p class="foot">Not an admin? <a href="{% url 'home' %}">Back to the shop</a></p>
+      </div>
+    </section>
+
+  </main>
+  <script src="{% static 'dashboard/js/login.js' %}"></script>
+</body>
+</html>

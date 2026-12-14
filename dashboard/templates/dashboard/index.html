@@ -1,0 +1,85 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="panel overview" aria-labelledby="ov-h">
+  <h2 id="ov-h" class="panel-title">Overview</h2>
+  <div class="stats">
+    <a class="stat" href="{% url 'dashboard:inventory' %}">
+      <span class="tile mint"><svg class="i"><use href="#i-box"/></svg></span>
+      <span><b>{{ overview.on_sale }}</b><small>Products on sale</small></span>
+    </a>
+    <a class="stat" href="{% url 'dashboard:orders' %}">
+      <span class="tile mint"><svg class="i"><use href="#i-layers"/></svg></span>
+      <span><b>{{ overview.orders }}</b><small>Orders</small></span>
+    </a>
+    <a class="stat" href="{% url 'dashboard:reports' %}">
+      <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ overview.sold }}</b><small>Items sold</small></span>
+    </a>
+    <a class="stat warn" href="{% url 'dashboard:orders' %}?show=unpaid">
+      <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
+      <span><b>{{ overview.awaiting }}</b><small>Awaiting payment</small></span>
+      <span class="info" title="Orders that have not been paid yet"><svg class="i"><use href="#i-info"/></svg></span>
+    </a>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="panel users" aria-labelledby="us-h">
+    <h2 id="us-h" class="panel-title sm">Customers</h2>
+    <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
+    <b class="big">{{ overview.customers_label }}</b>
+    <small>Total customers</small>
+  </section>
+
+  <section class="panel split" aria-labelledby="sp-h">
+    <h2 id="sp-h" class="panel-title sm">Inventory</h2>
+    <div class="split-body">
+      {% if split.total %}
+      <svg viewBox="0 0 36 36" class="pie" role="img"
+           aria-label="{{ split.sold_pct }}% sold, {{ split.on_sale_pct }}% on sale">
+        <circle class="p-on" cx="18" cy="18" r="9" pathLength="100"/>
+        <circle class="p-sold" cx="18" cy="18" r="9" pathLength="100"
+                stroke-dasharray="{{ split.sold_pct }} 100" transform="rotate(-90 18 18)"/>
+      </svg>
+      <ul class="legend">
+        <li><i class="sw sold"></i><span>Sold<b>{{ split.sold }} · {{ split.sold_pct }}%</b></span></li>
+        <li><i class="sw on"></i><span>On sale<b>{{ split.on_sale }} · {{ split.on_sale_pct }}%</b></span></li>
+      </ul>
+      {% else %}
+      <p class="empty">No products yet. Add your first one in Inventory.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel brands" aria-labelledby="br-h">
+    <h2 id="br-h" class="panel-title sm">Top brands by sales</h2>
+    {% if brands %}
+    <ol class="bars">
+      {% for b in brands %}
+      <li>
+        <span class="b-name" title="{{ b.name }}">{{ b.name }}</span>
+        <span class="b-track"><i style="width: {{ b.pct }}%"></i></span>
+        <span class="b-val">{{ b.label }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty">Brand sales appear here after the first paid order.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel revenue" aria-labelledby="rv-h">
+    <div class="panel-head">
+      <h2 id="rv-h" class="panel-title sm">Revenue</h2>
+      <span class="range">Last 6 months</span>
+    </div>
+    <div class="chart" id="revenue-chart" data-empty="{% if revenue.peak is None %}1{% endif %}"></div>
+    <p class="chart-empty" id="revenue-empty" hidden>No paid orders in the last 6 months yet.</p>
+    {{ revenue|json_script:"revenue-data" }}
+  </section>
+</div>
+{% endblock %}
