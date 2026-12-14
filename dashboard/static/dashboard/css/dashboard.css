@@ -257,3 +257,84 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* =====================================================================
+   DARK MODE CONTRAST FIXES
+   ===================================================================== */
+
+/* Slightly lighter muted so small labels remain readable on dark panels */
+:root[data-theme="dark"] {
+  --muted: #a9c3d2;
+}
+
+/* Active nav pill: visible accent background, white text — no ambiguity */
+:root[data-theme="dark"] .nav a.active {
+  background: var(--accent);
+  color: #fff;
+}
+:root[data-theme="dark"] .nav a.active:hover {
+  background: var(--accent);
+  filter: brightness(1.05);
+}
+
+/* Avatar initials on the accent-soft background */
+:root[data-theme="dark"] .avatar {
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* Warn stat card — ensure text stays light on the peach background */
+:root[data-theme="dark"] .stat.warn,
+:root[data-theme="dark"] .stat.warn b,
+:root[data-theme="dark"] .stat.warn small {
+  color: var(--ink);
+}
+:root[data-theme="dark"] .stat.warn small {
+  color: color-mix(in srgb, var(--ink) 80%, var(--peach-ink));
+}
+:root[data-theme="dark"] .stat.warn .tile {
+  background: var(--card);
+  color: var(--peach-ink);
+}
+:root[data-theme="dark"] .stat.warn .info {
+  color: var(--peach-ink);
+}
+
+/* Search button contrast */
+:root[data-theme="dark"] .search button {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Theme toggle: make the inactive/active state clearer */
+:root[data-theme="dark"] .theme {
+  background: var(--accent-soft);
+}
+:root[data-theme="dark"] .theme .knob {
+  background: var(--accent);
+}
+:root[data-theme="dark"] .theme .sun { color: var(--ink); }
+:root[data-theme="dark"] .theme .moon { color: #fff; }
+
+/* Badge — red on white stays readable */
+:root[data-theme="dark"] .badge {
+  background: #d6324a;
+  color: #fff;
+}
+
+/* Tooltip — dark bg, light text in dark mode */
+:root[data-theme="dark"] .tip {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Icon buttons (bell, menu, etc.) hover state */
+:root[data-theme="dark"] .icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Sidebar logout button hover — was fine but ensure legibility */
+:root[data-theme="dark"] .logout button:hover {
+  background: rgba(255, 255, 255, .12);
+}

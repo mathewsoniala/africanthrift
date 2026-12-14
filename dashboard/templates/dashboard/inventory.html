@@ -1,0 +1,254 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Inventory{% endblock %}
+
+{% block head %}
+<style>
+  .icon-btn.dustbin { color: var(--muted); transition: color .15s, border-color .15s, background .15s; }
+.icon-btn.dustbin:hover { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--peach) 60%, #fff); }
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+.inv-wrap { margin: 16px 16px 0; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.stat {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.stat:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgb(31 43 51 / .06); }
+.stat b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.stat small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.stat.warn { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
+.stat.mint { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
+
+.tile { display: inline-grid; place-items: center; flex: none; width: 48px; height: 44px; border-radius: 10px; border: 1px solid; font-size: 1.15rem; }
+.tile.mint { background: var(--mint); border-color: var(--mint-line); }
+.tile.peach { background: var(--peach); border-color: var(--peach-line); }
+.tile.blue { background: var(--accent-soft); border-color: var(--accent); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 16px 0; }
+.toolbar .search {
+  display: flex; flex: 1 1 260px; min-width: 220px;
+  border: 1.5px solid var(--accent); border-radius: 999px;
+  overflow: hidden; background: #fff;
+}
+.toolbar .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 14px; font-size: .85rem; }
+.toolbar .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-pill {
+  display: inline-flex; align-items: center; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; font-size: .78rem; font-weight: 800; color: var(--muted);
+}
+.filter-pill:hover { border-color: var(--accent); color: var(--text); }
+.filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.btn-add {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px;
+  background: var(--accent); color: #fff;
+  font-size: .82rem; font-weight: 800;
+}
+
+.table-wrap { margin-top: 16px; overflow-x: auto; }
+table.inv { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; min-width: 760px; }
+table.inv thead th {
+  text-align: left; font-size: .72rem; text-transform: uppercase;
+  letter-spacing: .03em; color: var(--muted);
+  padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+table.inv tbody td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%, transparent); }
+
+.prod { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.prod-thumb {
+  width: 44px; height: 44px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--mint);
+  display: grid; place-items: center; overflow: hidden; flex: none;
+}
+.prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.prod-name { font-weight: 800; }
+.prod-sku { font-size: .72rem; color: var(--muted); }
+
+.sizes { display: flex; flex-wrap: wrap; gap: 4px; }
+.size-chip {
+  font-size: .68rem; font-weight: 800; padding: 2px 7px;
+  border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent);
+}
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: .72rem; font-weight: 800; border: 1px solid; white-space: nowrap;
+}
+.badge.on { background: var(--mint); border-color: var(--mint-line); }
+.badge.sold { background: var(--accent-soft); border-color: var(--accent); }
+.badge.reserved { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
+.badge.deleted { background: #eee; border-color: #ccc; color: var(--muted); }
+
+.actions { display: flex; gap: 6px; justify-content: flex-end; }
+.icon-btn {
+  display: grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 8px;
+  border: 1px solid var(--line); background: #fff;
+}
+.icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.empty-state { text-align: center; padding: 40px 16px; color: var(--muted); font-size: .88rem; }
+.empty-state b { display: block; color: var(--text); font-size: 1rem; margin-bottom: 6px; }
+
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.pager-links { display: flex; gap: 6px; }
+.pager-links a, .pager-links span { min-width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 800; }
+.pager-links span.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+{% endblock %}
+
+{% block heading %}Inventory{% endblock %}
+
+{% block content %}
+
+<section class="panel inv-wrap">
+  <h2 class="panel-title">Inventory overview</h2>
+  <div class="stats">
+    <a class="stat mint" href="?status=on_sale">
+      <span class="tile mint"><svg class="i"><use href="#i-box"/></svg></span>
+      <span><b>{{ inv.on_sale }}</b><small>On sale</small></span>
+    </a>
+    <a class="stat warn" href="?status=reserved">
+      <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
+      <span><b>{{ inv.reserved }}</b><small>Reserved (on hold)</small></span>
+    </a>
+    <a class="stat" href="?status=sold">
+      <span class="tile blue"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ inv.sold }}</b><small>Sold</small></span>
+    </a>
+    <a class="stat" href="?status=deleted">
+      <span class="tile mint"><svg class="i"><use href="#i-layers"/></svg></span>
+      <span><b>{{ inv.deleted }}</b><small>Removed (soft-deleted)</small></span>
+    </a>
+    <a class="stat">
+      <span class="tile mint"><svg class="i"><use href="#i-chart"/></svg></span>
+      <span><b>{{ inv.live_value_label }}</b><small>Live inventory value</small></span>
+    </a>
+    <a class="stat">
+      <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ inv.sold_value_label }}</b><small>Sold value</small></span>
+    </a>
+  </div>
+</section>
+
+<div class="toolbar">
+  <form class="search" method="get" action="{% url 'dashboard:inventory' %}" role="search">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Search name, brand or category" aria-label="Search inventory">
+    <button type="submit" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+  </form>
+  <div class="filters" role="group" aria-label="Filter by status">
+    <a class="filter-pill {% if status == 'on_sale' %}active{% endif %}" href="?status=on_sale{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">On sale</a>
+    <a class="filter-pill {% if status == 'reserved' %}active{% endif %}" href="?status=reserved{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">Reserved</a>
+    <a class="filter-pill {% if status == 'sold' %}active{% endif %}" href="?status=sold{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">Sold</a>
+    <a class="filter-pill {% if status == 'deleted' %}active{% endif %}" href="?status=deleted{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">Removed</a>
+    <a class="filter-pill {% if status == 'all' %}active{% endif %}" href="?status=all{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">All</a>
+  </div>
+  <a class="btn-add" href="{% url 'dashboard:product_add' %}">
+    <svg class="i"><use href="#i-box"/></svg> Add product
+  </a>
+</div>
+
+<section class="panel inv-wrap" aria-label="Products">
+  <div class="table-wrap">
+    {% if products %}
+    <table class="inv">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Category</th>
+          <th>Sizes</th>
+          <th>Price</th>
+          <th>Status</th>
+          <th style="text-align:right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>
+            <div class="prod">
+              <span class="prod-thumb"><img src="{{ p.image.url }}" alt=""></span>
+              <span>
+                <span class="prod-name">{{ p.name }}</span>
+                <span class="prod-sku">{{ p.brand }}</span>
+              </span>
+            </div>
+          </td>
+          <td>{{ p.category }}</td>
+          <td>
+            <div class="sizes">
+              {% for s in p.sizes %}<span class="size-chip">{{ s }}</span>{% endfor %}
+            </div>
+          </td>
+          <td>{{ p.price_label }}</td>
+          <td>
+            {% if p.status == "sold" %}
+              <span class="badge sold">Sold</span>
+            {% elif p.status == "reserved" %}
+              <span class="badge reserved">Reserved</span>
+            {% elif p.status == "deleted" %}
+              <span class="badge deleted">Removed</span>
+            {% else %}
+              <span class="badge on">On sale</span>
+            {% endif %}
+          </td>
+          <td>
+          <div class="actions">
+            <a class="icon-btn" href="{% url 'dashboard:product_edit' p.pk %}" title="Edit" aria-label="Edit {{ p.name }}">
+              <svg class="i"><use href="#i-wrench"/></svg>
+            </a>
+            <a class="icon-btn" href="{% url 'dashboard:product_detail' p.pk %}" title="View" aria-label="View {{ p.name }}">
+                <svg class="i"><use href="#i-info"/></svg>
+            </a>
+            {% if p.status != "deleted" and p.status != "sold" %}
+            <form method="post" action="{% url 'dashboard:product_delete' p.pk %}"
+                  style="display:inline"
+                  onsubmit="return confirm('Delete “{{ p.name|escapejs }}”? It will be moved to Removed.');">
+              {% csrf_token %}
+              <button type="submit" class="icon-btn dustbin" title="Delete" aria-label="Delete {{ p.name }}">
+                <svg class="i"><use href="#i-trash"/></svg>
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <b>No products in this view</b>
+      Try another filter or add a new product.
+    </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj and page_obj.paginator.num_pages > 1 %}
+  <div class="pager">
+    <span>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
+    <div class="pager-links">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}&status={{ status }}{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">‹</a>
+      {% endif %}
+      <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}&status={{ status }}{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -26,15 +26,25 @@ def _paid_orders():
 
 def overview():
     customers = User.objects.filter(role=User.Role.CUSTOMER, deleted_at__isnull=True).count()
+
+    paid = Order.objects.filter(paid_at__isnull=False)
+    revenue = paid.aggregate(v=Sum("total"))["v"] or 0
+
+    sellers = User.objects.filter(role=User.Role.SELLER, deleted_at__isnull=True).count()
+
     return {
-        'on_sale': Product.objects.count(),                       # still for sale
+        'on_sale': Product.objects.count(),
         'orders': Order.objects.count(),
         'sold': Product.all_objects.filter(sold_at__isnull=False).count(),
         'awaiting': (Order.objects.filter(paid_at__isnull=True)
                      .exclude(status=Order.Status.CANCELLED).count()),
         'customers': customers,
         'customers_label': compact(customers) if customers >= 10_000 else f"{customers:,}",
+        'sellers': sellers,
+        'sellers_label': compact(sellers) if sellers >= 10_000 else f"{sellers:,}",
+        'revenue_label': f"KSh {revenue:,.0f}",     # ← this is what was missing
     }
+
 
 
 def inventory_split():

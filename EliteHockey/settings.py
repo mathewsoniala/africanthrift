@@ -52,7 +52,7 @@ if not DEBUG:
 # ---------- Applications ----------
 INSTALLED_APPS = [
     'App',
-    'Dashboard',
+    'dashboard',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',

@@ -1,0 +1,193 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+
+{% block head %}
+<style>
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+.settings-wrap { margin: 16px 16px 0; max-width: 820px; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+}
+.form-grid .full { grid-column: 1 / -1; }
+
+.field label {
+  display: block; font-size: .78rem; font-weight: 800;
+  color: var(--muted); margin-bottom: 6px;
+}
+.field input, .field textarea {
+  width: 100%; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; font: inherit; font-size: .88rem; color: var(--text);
+}
+.field input:focus, .field textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(85 121 138 / .15);
+}
+.field .help { font-size: .72rem; color: var(--muted); margin-top: 4px; display: block; }
+.field .error { font-size: .75rem; color: var(--danger); margin-top: 4px; font-weight: 700; display: block; }
+
+.actions {
+  display: flex; justify-content: flex-end; gap: 10px;
+  margin-top: 20px; padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 999px;
+  font-size: .85rem; font-weight: 800; border: 1px solid;
+  cursor: pointer; text-decoration: none;
+}
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-danger  { background: #fff; border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover { background: color-mix(in srgb, var(--peach) 60%, #fff); }
+.btn-ghost   { background: #fff; border-color: var(--line); color: var(--text); }
+.btn-ghost:hover { border-color: var(--accent); }
+
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 8px 12px; font-size: .85rem; margin: 0; }
+.kv dt { color: var(--muted); font-weight: 700; }
+.kv dd { font-weight: 700; word-break: break-word; margin: 0; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: .72rem; font-weight: 800; border: 1px solid;
+}
+.pill.ok { background: var(--mint); border-color: var(--mint-line); }
+.pill.warn { background: color-mix(in srgb, var(--peach) 60%, #fff); border-color: var(--peach-line); }
+
+.danger-zone {
+  border: 1px dashed var(--danger); border-radius: 12px;
+  padding: 14px; margin-top: 6px;
+}
+.danger-zone h3 { font-size: .9rem; font-weight: 800; margin-bottom: 6px; }
+.danger-zone p  { font-size: .82rem; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+
+@media (max-width: 720px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .settings-wrap { margin: 12px 12px 0; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<form class="panel settings-wrap" method="post" novalidate>
+  {% csrf_token %}
+
+  <h2 class="panel-title">Store identity</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="{{ form.store_name.id_for_label }}">Store name</label>
+      {{ form.store_name }}
+      {% for e in form.store_name.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.currency_label.id_for_label }}">Currency label</label>
+      {{ form.currency_label }}
+      <span class="help">Shown on receipts, e.g. KSh</span>
+      {% for e in form.currency_label.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.store_email.id_for_label }}">Store email</label>
+      {{ form.store_email }}
+      {% for e in form.store_email.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.store_phone.id_for_label }}">Store phone</label>
+      {{ form.store_phone }}
+      {% for e in form.store_phone.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.delivery_fee.id_for_label }}">Delivery fee</label>
+      {{ form.delivery_fee }}
+      <span class="help">Applies to new orders only.</span>
+      {% for e in form.delivery_fee.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <h2 class="panel-title" style="margin-top:24px">Seller economics</h2>
+  <div class="form-grid">
+    <div class="field">
+      <label for="{{ form.commission_rate.id_for_label }}">Commission rate</label>
+      {{ form.commission_rate }}
+      <span class="help">Fraction between 0 and 1, e.g. 0.10 for 10%.</span>
+      {% for e in form.commission_rate.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.min_payout_amount.id_for_label }}">Minimum payout</label>
+      {{ form.min_payout_amount }}
+      <span class="help">Smallest balance you'll pay out.</span>
+      {% for e in form.min_payout_amount.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-ghost" href="{% url 'dashboard:home' %}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save changes</button>
+  </div>
+</form>
+
+<section class="panel settings-wrap" aria-labelledby="mp-h">
+  <h2 id="mp-h" class="panel-title">M-Pesa status (read-only)</h2>
+  <dl class="kv">
+    <dt>Environment</dt>
+    <dd>
+      <span class="pill {% if mpesa.env == 'production' %}ok{% else %}warn{% endif %}">
+        {{ mpesa.env|upper }}
+      </span>
+    </dd>
+    <dt>Shortcode</dt>
+    <dd>{{ mpesa.shortcode|default:"—" }}</dd>
+    <dt>Callback URL</dt>
+    <dd style="overflow-wrap:anywhere">{{ mpesa.callback|default:"—" }}</dd>
+    <dt>Last paid order</dt>
+    <dd>
+      {% if mpesa.last_paid_at %}
+        {{ mpesa.last_paid_at|date:"M j, Y · H:i" }}
+        {% if mpesa.last_paid_ref %}· {{ mpesa.last_paid_ref }}{% endif %}
+      {% else %}
+        —
+      {% endif %}
+    </dd>
+  </dl>
+</section>
+
+<section class="panel settings-wrap" aria-labelledby="acc-h">
+  <h2 id="acc-h" class="panel-title">Account</h2>
+  <dl class="kv">
+    <dt>Signed in as</dt>
+    <dd>{{ user.get_full_name|default:user.username }}</dd>
+    <dt>Email</dt>
+    <dd>{{ user.email }}</dd>
+  </dl>
+  <div class="actions" style="justify-content:flex-start">
+    <a class="btn btn-ghost" href="{% url 'dashboard:password_change' %}">Change password</a>
+  </div>
+</section>
+
+<section class="panel settings-wrap" aria-labelledby="dz-h">
+  <h2 id="dz-h" class="panel-title">Danger zone</h2>
+  <div class="danger-zone">
+    <h3>Release all payment holds</h3>
+    <p>
+      If pairs are stuck "on hold" because a customer's payment attempt failed silently,
+      this frees them so they can be bought again. It does not cancel any paid order
+      and does not touch sold products.
+    </p>
+    <form method="post" action="{% url 'dashboard:settings_release_holds' %}"
+          onsubmit="return confirm('Release every active payment hold?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Release holds</button>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

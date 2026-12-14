@@ -19,6 +19,7 @@ urlpatterns = [
     path('signout/', views.Signout, name='signout'),
     path('admin/', admin.site.urls),
 
+    path('dashboard/', include('dashboard.urls')),
     path('', views.Home, name='home'),
     path('navigation/', views.NavigationBar, name='navbar'),
     path('brands/', views.Brands, name='brands'),

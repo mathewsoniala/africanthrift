@@ -62,7 +62,6 @@
         margin-bottom: 1.25rem;
     }
 
-    /* Payment (M-Pesa is the only method, so it is shown as a fixed card) */
     .co-pay {
         display: flex;
         gap: 0.8rem;
@@ -77,7 +76,6 @@
     .co-pay strong { display: block; font-size: 0.92rem; }
     .co-pay small { color: #666; }
 
-    /* Summary */
     .co-summary { position: static; }
     @media (min-width: 992px) { .co-summary { position: sticky; top: 96px; } }
 
@@ -172,7 +170,6 @@
     <div class="container px-3">
         <h1 class="co-title">Checkout</h1>
 
-        <!-- Shown when the cart is empty -->
         <div class="co-empty" id="coEmpty" hidden>
             <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
             <h2 class="h5 fw-bold">Your cart is empty</h2>
@@ -182,7 +179,6 @@
 
         <div class="co-grid" id="coGrid" hidden>
 
-            <!-- ============ Details form ============ -->
             <form method="post" id="coForm" novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="cart_json" id="coCartJson">
@@ -256,8 +252,10 @@
                 <p class="co-note">By placing your order you agree to our terms and returns policy.</p>
             </form>
 
-            <!-- ============ Order summary ============ -->
-            <aside class="co-summary" id="coSummary" data-delivery="{{ delivery_fee|unlocalize }}" aria-label="Order summary">
+            <!-- Order summary -->
+            <aside class="co-summary" id="coSummary"
+                   data-delivery="{% if delivery_fee %}{{ delivery_fee|unlocalize }}{% else %}0{% endif %}"
+                   aria-label="Order summary">
                 <div class="co-card">
                     <div class="d-flex justify-content-between align-items-baseline mb-2">
                         <h2 class="mb-0">Your order</h2>
@@ -293,7 +291,7 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        var STORAGE_KEY = 'eliteHockeyCart';     // same key the cart drawer uses
+        var STORAGE_KEY = 'eliteHockeyCart';
         var CURRENCY = 'KES';
 
         var emptyEl = document.getElementById('coEmpty');
@@ -306,9 +304,17 @@
         var form = document.getElementById('coForm');
         var submitBtn = document.getElementById('coSubmit');
         var tpl = document.getElementById('coLineTpl');
+        var summaryEl = document.getElementById('coSummary');
 
-        var delivery = Number(document.getElementById('coSummary').dataset.delivery) || 0;
-        var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
+        // Safety: read data-delivery only if the element exists; fall back to 0.
+        var delivery = 0;
+        if (summaryEl && summaryEl.dataset.delivery) {
+            delivery = Number(summaryEl.dataset.delivery) || 0;
+        }
+
+        var money = new Intl.NumberFormat('en-KE', {
+            style: 'currency', currency: CURRENCY, maximumFractionDigits: 0
+        });
 
         function load() {
             try {
@@ -334,7 +340,9 @@
                     img.src = it.image;
                     img.hidden = false;
                     icon.hidden = true;
-                    img.addEventListener('error', function () { img.hidden = true; icon.hidden = false; });
+                    img.addEventListener('error', function () {
+                        img.hidden = true; icon.hidden = false;
+                    });
                 }
 
                 row.querySelector('.co-name').textContent = it.name;
@@ -352,7 +360,6 @@
             deliveryEl.textContent = delivery > 0 ? money.format(delivery) : 'Free';
             totalEl.textContent = money.format(subtotal + delivery);
 
-            // Only ids, sizes and quantities go to the server. Prices are looked up there.
             cartJson.value = JSON.stringify(items.map(function (it) {
                 return { id: it.id, size: it.size || '', qty: it.qty };
             }));
@@ -360,14 +367,13 @@
 
         render();
 
-        // Refresh the summary after the cart drawer is edited and closed
         var cartModal = document.getElementById('cartModal');
         if (cartModal) cartModal.addEventListener('hidden.bs.modal', render);
 
-        // Keep several open tabs in sync
-        window.addEventListener('storage', function (e) { if (e.key === STORAGE_KEY) render(); });
+        window.addEventListener('storage', function (e) {
+            if (e.key === STORAGE_KEY) render();
+        });
 
-        // Re-read the cart right before sending, and block double submits
         form.addEventListener('submit', function () {
             render();
             submitBtn.disabled = true;

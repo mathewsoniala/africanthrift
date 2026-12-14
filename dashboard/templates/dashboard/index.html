@@ -3,6 +3,161 @@
 
 {% block title %}Dashboard{% endblock %}
 
+{% block head %}
+<style>
+/* Panels */
+.panel {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 18px 20px;
+  min-width: 0;
+  box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+}
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+.panel-title.sm { font-size: .95rem; }
+
+.overview { margin: 16px 16px 0; }
+.grid {
+  display: grid;
+  gap: 16px;
+  padding: 16px 16px 0;
+  grid-template-columns: minmax(150px, 1fr) minmax(250px, 2.2fr) minmax(250px, 2fr);
+  grid-template-areas:
+    "users split brands"
+    "revenue revenue brands";
+}
+.users { grid-area: users; }
+.split { grid-area: split; }
+.brands { grid-area: brands; }
+.revenue { grid-area: revenue; }
+
+/* Stat cards */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.stat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.stat:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgb(31 43 51 / .06); }
+.stat b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.stat small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.stat.warn { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
+.stat.revenue-stat { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
+.info {
+  position: absolute;
+  right: 8px;
+  bottom: -9px;
+  display: grid;
+  background: var(--peach);
+  border: 1px solid var(--peach-line);
+  border-radius: 50%;
+  padding: 2px;
+}
+
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 1.15rem;
+}
+.tile.mint { background: var(--mint); border-color: var(--mint-line); }
+.tile.peach { background: var(--peach); border-color: var(--peach-line); }
+.tile.blue { background: var(--accent-soft); border-color: var(--accent); }
+
+/* Customers / Sellers toggle card */
+.users-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.users-head .panel-title { margin-bottom: 0; }
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  font-size: .7rem;
+  font-weight: 800;
+  line-height: 1;
+  flex: none;
+}
+.toggle button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  transition: background .15s, color .15s;
+}
+.toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.users .big { display: block; font-size: 1.6rem; font-weight: 800; margin-top: 14px; }
+.users small { color: var(--muted); display: block; margin-top: 2px; }
+.users-panel[hidden] { display: none !important; }
+
+/* Pie */
+.split-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 20px; }
+.pie { width: 150px; height: 150px; }
+.pie circle { fill: none; stroke-width: 18; }
+.p-on { stroke: var(--accent); }
+.p-sold { stroke: var(--accent-soft); }
+.legend { display: grid; gap: 16px; font-size: .85rem; }
+.legend li { display: flex; align-items: center; gap: 12px; }
+.legend b { display: block; font-size: .78rem; color: var(--muted); font-weight: 700; }
+.sw { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+.sw.sold { background: var(--accent-soft); }
+.sw.on { background: var(--accent); }
+
+/* Top brands */
+.bars { display: grid; gap: 16px; margin-top: 8px; }
+.bars li { display: grid; grid-template-columns: 100px 1fr auto; align-items: center; gap: 10px; font-size: .74rem; }
+.b-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
+.b-track { display: block; height: 10px; }
+.b-track i { display: block; height: 100%; min-width: 10px; background: var(--accent); border-radius: 0 999px 999px 0; }
+.b-val { min-width: 40px; text-align: right; font-weight: 700; }
+
+/* Revenue */
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.range { font-size: .8rem; color: var(--muted); }
+.revenue-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mint);
+  border: 1px solid var(--mint-line);
+  font-size: .8rem;
+  font-weight: 800;
+}
+.chart { position: relative; height: 230px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart svg text { fill: var(--muted); font-size: 11px; }
+.empty, .chart-empty { color: var(--muted); font-size: .85rem; }
+
+/* Tablet */
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: 1fr 2fr; grid-template-areas: "users split" "revenue revenue" "brands brands"; }
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "users" "split" "revenue" "brands"; }
+  .overview { margin: 12px 12px 0; }
+  .grid { padding: 12px 12px 0; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <section class="panel overview" aria-labelledby="ov-h">
   <h2 id="ov-h" class="panel-title">Overview</h2>
@@ -19,20 +174,39 @@
       <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
       <span><b>{{ overview.sold }}</b><small>Items sold</small></span>
     </a>
+    <a class="stat revenue-stat" href="{% url 'dashboard:reports' %}">
+      <span class="tile mint"><svg class="i"><use href="#i-chart"/></svg></span>
+      <span><b>{{ overview.revenue_label|default:"$0" }}</b><small>Total revenue</small></span>
+    </a>
     <a class="stat warn" href="{% url 'dashboard:orders' %}?show=unpaid">
       <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
       <span><b>{{ overview.awaiting }}</b><small>Awaiting payment</small></span>
-      <span class="info" title="Orders that have not been paid yet"><svg class="i"><use href="#i-info"/></svg></span>
+      <span class="info" title="Orders that have not been paid yet"><svg class="i" style="width:1em;height:1em"><use href="#i-info"/></svg></span>
     </a>
   </div>
 </section>
 
 <div class="grid">
   <section class="panel users" aria-labelledby="us-h">
-    <h2 id="us-h" class="panel-title sm">Customers</h2>
-    <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
-    <b class="big">{{ overview.customers_label }}</b>
-    <small>Total customers</small>
+    <div class="users-head">
+      <h2 id="us-h" class="panel-title sm">People</h2>
+      <div class="toggle" role="group" aria-label="Show customers or sellers">
+        <button type="button" id="btn-customers" aria-pressed="true">Customers</button>
+        <button type="button" id="btn-sellers" aria-pressed="false">Sellers</button>
+      </div>
+    </div>
+
+    <div id="customers-panel">
+      <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
+      <b class="big">{{ overview.customers_label }}</b>
+      <small>Total customers</small>
+    </div>
+
+    <div id="sellers-panel" hidden>
+      <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
+      <b class="big">{{ overview.sellers_label|default:"0" }}</b>
+      <small>Total sellers</small>
+    </div>
   </section>
 
   <section class="panel split" aria-labelledby="sp-h">
@@ -75,11 +249,37 @@
   <section class="panel revenue" aria-labelledby="rv-h">
     <div class="panel-head">
       <h2 id="rv-h" class="panel-title sm">Revenue</h2>
-      <span class="range">Last 6 months</span>
+      <span class="revenue-total">
+        <span>Total:</span>
+        <span>{{ overview.revenue_label|default:"$0" }}</span>
+      </span>
     </div>
     <div class="chart" id="revenue-chart" data-empty="{% if revenue.peak is None %}1{% endif %}"></div>
     <p class="chart-empty" id="revenue-empty" hidden>No paid orders in the last 6 months yet.</p>
     {{ revenue|json_script:"revenue-data" }}
   </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var btnC = document.getElementById('btn-customers');
+  var btnS = document.getElementById('btn-sellers');
+  var pC = document.getElementById('customers-panel');
+  var pS = document.getElementById('sellers-panel');
+  if (!btnC || !btnS || !pC || !pS) return;
+
+  function show(which) {
+    var isCustomers = which === 'customers';
+    btnC.setAttribute('aria-pressed', isCustomers ? 'true' : 'false');
+    btnS.setAttribute('aria-pressed', isCustomers ? 'false' : 'true');
+    pC.hidden = !isCustomers;
+    pS.hidden = isCustomers;
+  }
+
+  btnC.addEventListener('click', function () { show('customers'); });
+  btnS.addEventListener('click', function () { show('sellers'); });
+})();
+</script>
 {% endblock %}

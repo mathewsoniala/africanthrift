@@ -1,19 +1,53 @@
 from django.urls import path
+from django.contrib.auth import views as auth_views
 
 from . import views as v
 
 app_name = 'dashboard'
 
 urlpatterns = [
+    # Home & auth
     path('', v.Dashboard, name='home'),
     path('login/', v.AdminLoginView.as_view(), name='login'),
     path('logout/', v.admin_logout, name='logout'),
 
-    # Built one by one. Swap each Section entry for its own view when it's ready.
-    path('inventory/', v.Section, {'key': 'inventory', 'title': 'Inventory'}, name='inventory'),
-    path('orders/',    v.Section, {'key': 'orders',    'title': 'Orders'},    name='orders'),
-    path('purchase/',  v.Section, {'key': 'purchase',  'title': 'Purchase'},  name='purchase'),
-    path('reports/',   v.Section, {'key': 'reports',   'title': 'Reporting'}, name='reports'),
-    path('support/',   v.Section, {'key': 'support',   'title': 'Support'},   name='support'),
-    path('settings/',  v.Section, {'key': 'settings',  'title': 'Settings'},  name='settings'),
+    # Inventory
+    path('inventory/',                  v.Inventory,     name='inventory'),
+    path('inventory/add/',              v.ProductAdd,    name='product_add'),
+    path('inventory/<int:pk>/edit/',    v.ProductEdit,   name='product_edit'),
+    path('inventory/<int:pk>/detail/',  v.ProductDetail, name='product_detail'),
+    path('inventory/<int:pk>/delete/',  v.ProductDelete, name='product_delete'),
+
+    # Orders
+    path('orders/',                     v.Orders,          name='orders'),
+    path('orders/<int:pk>/',            v.OrderDetail,     name='order_detail'),
+    path('orders/<int:pk>/status/',     v.OrderSetStatus,  name='order_set_status'),
+
+    # Purchase
+    path('purchase/',                   v.Purchase,       name='purchase'),
+
+    # Reports
+    path('reports/',                    v.Reports,        name='reports'),
+
+    # Support
+    path('support/',                    v.Support,        name='support'),
+
+    # Settings
+    path('settings/',                   v.Settings,              name='settings'),
+    path('settings/release-holds/',     v.SettingsReleaseHolds,  name='settings_release_holds'),
+
+    # Password change (under the dashboard namespace → URL becomes /dashboard/password/change/)
+    path('password/change/',
+         auth_views.PasswordChangeView.as_view(
+             template_name='dashboard/password_change.html',
+             success_url='/dashboard/password/change/done/',
+         ),
+         name='password_change'),
+    path('password/change/done/',
+         auth_views.PasswordChangeDoneView.as_view(
+             template_name='dashboard/password_change_done.html',
+         ),
+         name='password_change_done'),
+
+    path('settings/release-holds/', v.SettingsReleaseHolds, name='settings_release_holds'),
 ]

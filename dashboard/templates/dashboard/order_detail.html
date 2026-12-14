@@ -1,0 +1,155 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Order {{ order.reference }}{% endblock %}
+{% block heading %}Order {{ order.reference }}{% endblock %}
+
+{% block head %}
+<style>
+.detail-wrap { margin: 16px 16px 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+
+table.items { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .85rem; }
+table.items thead th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.items thead th.num { text-align: right; }
+table.items tbody td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.items tbody td.num { text-align: right; font-weight: 700; }
+
+.prod { display: flex; align-items: center; gap: 10px; }
+.prod-thumb { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--mint); overflow: hidden; flex: none; display: grid; place-items: center; }
+.prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.prod-meta { font-size: .72rem; color: var(--muted); }
+.prod-name { font-weight: 800; }
+
+.badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; border: 1px solid; }
+.badge.pending { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
+.badge.paid { background: var(--mint); border-color: var(--mint-line); }
+.badge.processing { background: var(--accent-soft); border-color: var(--accent); }
+.badge.shipped { background: var(--mint); border-color: var(--mint-line); }
+.badge.delivered { background: var(--mint); border-color: var(--mint-line); }
+.badge.cancelled { background: #eee; border-color: #ccc; color: var(--muted); }
+
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 8px 10px; font-size: .85rem; }
+.kv dt { color: var(--muted); font-weight: 700; }
+.kv dd { font-weight: 700; }
+
+.totals { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .85rem; }
+.totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+.totals .grand { font-weight: 800; font-size: 1rem; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.status-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.status-form label { display: block; font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: 6px; }
+.status-form select {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; font: inherit; font-size: .88rem;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: 999px;
+  font-size: .85rem; font-weight: 800; border: 1px solid; cursor: pointer;
+  margin-top: 10px;
+}
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.05); }
+
+.empty-state { text-align: center; padding: 24px 8px; color: var(--muted); font-size: .85rem; }
+
+.back-link { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 800; color: var(--muted); margin: 12px 16px 0; }
+.back-link:hover { color: var(--text); }
+
+@media (max-width: 900px) { .detail-wrap { grid-template-columns: minmax(0, 1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'dashboard:orders' %}">← Back to orders</a>
+
+<div class="detail-wrap">
+  <section class="panel" aria-label="Order items">
+    <h2 class="panel-title">Items ({{ items|length }})</h2>
+    <table class="items">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Size</th>
+          <th class="num">Qty</th>
+          <th class="num">Unit price</th>
+          <th class="num">Line total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td>
+            <div class="prod">
+              <span class="prod-thumb">
+                {% if it.product.image %}<img src="{{ it.product.image.url }}" alt="">{% endif %}
+              </span>
+              <span>
+                <span class="prod-name">{{ it.product_name }}</span>
+                {% if it.product and it.product.brand %}
+                  <span class="prod-meta">{{ it.product.brand }}{% if it.product.category %} · {{ it.product.category }}{% endif %}</span>
+                {% endif %}
+              </span>
+            </div>
+          </td>
+          <td>{{ it.size|default:"—" }}</td>
+          <td class="num">{{ it.quantity }}</td>
+          <td class="num">KSh {{ it.unit_price|floatformat:0 }}</td>
+          <td class="num">KSh {{ it.line_total|floatformat:0 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="empty-state">No items attached to this order.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="totals">
+      <div><span>Subtotal</span><span>KSh {{ order.subtotal|floatformat:0 }}</span></div>
+      <div><span>Delivery</span><span>KSh {{ order.delivery_fee|floatformat:0 }}</span></div>
+      <div class="grand"><span>Total</span><span>KSh {{ order.total|floatformat:0 }}</span></div>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Order info">
+    <h2 class="panel-title">Details</h2>
+    <dl class="kv">
+      <dt>Status</dt>
+      <dd><span class="badge {{ order.status }}">{{ order.get_status_display }}</span></dd>
+      <dt>Payment</dt>
+      <dd>
+        {{ order.get_payment_method_display }}
+        {% if order.mpesa_receipt %}· {{ order.mpesa_receipt }}{% endif %}
+      </dd>
+      <dt>Customer</dt>
+      <dd>{{ order.full_name }}</dd>
+      <dt>Email</dt>
+      <dd>{{ order.email }}</dd>
+      <dt>Phone</dt>
+      <dd>{{ order.phone }}</dd>
+      <dt>Address</dt>
+      <dd>{{ order.address }}{% if order.city %}, {{ order.city }}{% endif %}{% if order.county %}, {{ order.county }}{% endif %}</dd>
+      {% if order.notes %}
+      <dt>Notes</dt>
+      <dd>{{ order.notes }}</dd>
+      {% endif %}
+      <dt>Placed</dt>
+      <dd>{{ order.created_at|date:"M j, Y · H:i" }}</dd>
+      <dt>Paid at</dt>
+      <dd>{% if order.paid_at %}{{ order.paid_at|date:"M j, Y · H:i" }}{% else %}—{% endif %}</dd>
+    </dl>
+
+    <form class="status-form" method="post" action="{% url 'dashboard:order_set_status' order.pk %}">
+      {% csrf_token %}
+      <label for="status-select">Update status</label>
+      <select id="status-select" name="status">
+        {% for value, label in statuses %}
+        <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary">Save status</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

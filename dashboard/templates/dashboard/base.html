@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -6,20 +6,236 @@
   <meta name="robots" content="noindex, nofollow">
   <title>{% block title %}Dashboard{% endblock %} · {{ store_name }} Admin</title>
   <script>
-    /* Apply the saved theme before first paint so there is no flash */
     try { var t = localStorage.getItem('dash-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
+  <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}">
-  {% block head %}{% endblock %}
-</head>
-<body>
 
-<!-- Icon sprite: <svg class="i"><use href="#i-name"/></svg> -->
+  {# Page-specific <style> first (from each child template) #}
+  {% block head %}{% endblock %}
+
+  {# Base dashboard styles + dark-mode overrides — loaded last so they win #}
+  <style>
+  :root {
+    --side: #2e5a70;
+    --bg: #d6e7ee;
+    --panel: #f4f9fb;
+    --top: #fbfdfd;
+    --text: #1f2b33;
+    --muted: #5d6d76;
+    --line: #d3e1e6;
+    --accent: #55798a;
+    --accent-soft: #bcd1db;
+    --mint: #d3efe6;
+    --mint-line: #9fd2c1;
+    --peach: #fbe5da;
+    --peach-line: #dca489;
+    --danger: #c0442c;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --side: #142b37;
+    --bg: #0f1c23;
+    --panel: #182a33;
+    --top: #14242c;
+    --text: #e6eff2;
+    --muted: #9bb0ba;
+    --line: #2a424e;
+    --accent: #7aa7bb;
+    --accent-soft: #35586a;
+    --mint: #1d4339;
+    --mint-line: #356d5d;
+    --peach: #482e22;
+    --peach-line: #8a5a43;
+    --danger: #e8735a;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: "Nunito", system-ui, sans-serif; font-weight: 600; background: var(--bg); color: var(--text); line-height: 1.4; }
+  a { color: inherit; text-decoration: none; }
+  ul, ol { list-style: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .i { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Layout — force grid */
+  .app { display: grid !important; grid-template-columns: 210px minmax(0, 1fr) !important; min-height: 100vh; width: 100%; }
+  .main { min-width: 0; padding-bottom: 16px; }
+
+  /* Sidebar */
+  .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; background: var(--side); color: #fff; padding: 24px 0; grid-column: 1; }
+  .profile { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 12px; margin-bottom: 28px; }
+  .avatar { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--accent-soft); background: var(--accent); display: grid; place-items: center; overflow: hidden; font-size: 1.5rem; font-weight: 800; margin-bottom: 10px; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .p-name { font-size: .95rem; }
+  .p-mail { font-size: .7rem; opacity: .75; max-width: 100%; overflow-wrap: anywhere; }
+
+  .nav { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; }
+  .nav a { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 999px 0 0 999px; font-size: .9rem; }
+  .nav a:not(.active):hover { background: rgb(255 255 255 / .1); }
+  .nav a.active { background: var(--bg); color: var(--text); font-weight: 800; }
+  .nav a.active::before, .nav a.active::after { content: ""; position: absolute; right: 0; width: 18px; height: 18px; pointer-events: none; }
+  .nav a.active::before { bottom: 100%; background: radial-gradient(circle at 0 0, transparent 18px, var(--bg) 18.5px); }
+  .nav a.active::after { top: 100%; background: radial-gradient(circle at 0 100%, transparent 18px, var(--bg) 18.5px); }
+
+  .logout { margin-top: auto; padding: 24px 34px 0; }
+  .logout button { display: flex; align-items: center; gap: 12px; color: #fff; font-size: .9rem; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 16px; background: var(--top); padding: 14px 20px; border-radius: 14px; margin: 12px 16px 0; }
+  .top h1 { font-size: 1.35rem; font-weight: 800; margin-right: auto; }
+  .icon-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
+  .menu-btn { display: none; }
+  .search { display: flex; width: min(300px, 35%); border: 1.5px solid var(--accent); border-radius: 999px; overflow: hidden; background: #fff; }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 14px; font-size: .85rem; }
+  .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
+
+  .theme { position: relative; display: flex; justify-content: space-between; align-items: center; width: 56px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); font-size: .75rem; }
+  .theme .knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 20px; border-radius: 999px; background: var(--side); transition: transform .2s; }
+  .theme .i { position: relative; z-index: 1; }
+  .theme .sun { color: #fff; }
+  [data-theme="dark"] .theme .knob { transform: translateX(24px); background: var(--accent); }
+  [data-theme="dark"] .theme .sun { color: var(--text); }
+  [data-theme="dark"] .theme .moon { color: #fff; }
+
+  .bell { color: var(--danger); }
+  .badge { position: absolute; top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .65rem; display: grid; place-items: center; }
+
+  /* ---------- Dark-mode overrides for sub-pages ---------- */
+  /* These beat the per-page hardcoded #fff backgrounds in dark mode */
+  :root[data-theme="dark"] .panel,
+  :root[data-theme="dark"] .stat,
+  :root[data-theme="dark"] .mpesa .cell,
+  :root[data-theme="dark"] .filter-pill,
+  :root[data-theme="dark"] .icon-btn,
+  :root[data-theme="dark"] .prod-thumb,
+  :root[data-theme="dark"] .prod-thumb img,
+  :root[data-theme="dark"] .field input,
+  :root[data-theme="dark"] .field textarea,
+  :root[data-theme="dark"] .status-form select,
+  :root[data-theme="dark"] .toggle,
+  :root[data-theme="dark"] .search,
+  :root[data-theme="dark"] .search input,
+  :root[data-theme="dark"] .search button {
+    background: var(--panel) !important;
+    color: var(--text) !important;
+    border-color: var(--line) !important;
+  }
+  :root[data-theme="dark"] .stat b,
+  :root[data-theme="dark"] .stat small,
+  :root[data-theme="dark"] .stat a,
+  :root[data-theme="dark"] .stat span {
+    color: var(--text) !important;
+  }
+  :root[data-theme="dark"] .stat small { color: var(--muted) !important; }
+
+  /* Warning/mint/blue tinted stat cards keep their tint but use light text */
+  :root[data-theme="dark"] .stat.warn {
+    background: var(--peach) !important;
+    border-color: var(--peach-line) !important;
+  }
+  :root[data-theme="dark"] .stat.warn b,
+  :root[data-theme="dark"] .stat.warn small {
+    color: var(--text) !important;
+  }
+  :root[data-theme="dark"] .stat.mint {
+    background: color-mix(in srgb, var(--mint) 60%, var(--panel)) !important;
+    border-color: var(--mint-line) !important;
+  }
+  :root[data-theme="dark"] .stat.mint b,
+  :root[data-theme="dark"] .stat.mint small {
+    color: var(--text) !important;
+  }
+  :root[data-theme="dark"] .stat.blue,
+  :root[data-theme="dark"] .stat.revenue-stat {
+    background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)) !important;
+    border-color: var(--accent) !important;
+  }
+  :root[data-theme="dark"] .stat.blue b,
+  :root[data-theme="dark"] .stat.blue small,
+  :root[data-theme="dark"] .stat.revenue-stat b,
+  :root[data-theme="dark"] .stat.revenue-stat small {
+    color: var(--text) !important;
+  }
+
+  /* Tiles: keep tinted backgrounds but legible icons */
+  :root[data-theme="dark"] .tile.mint { background: var(--mint) !important; color: var(--text) !important; border-color: var(--mint-line) !important; }
+  :root[data-theme="dark"] .tile.peach { background: var(--peach) !important; color: var(--text) !important; border-color: var(--peach-line) !important; }
+  :root[data-theme="dark"] .tile.blue { background: var(--accent-soft) !important; color: var(--text) !important; border-color: var(--accent) !important; }
+
+  /* Toggles and pills: light text on dark background */
+  :root[data-theme="dark"] .toggle button { color: var(--muted) !important; }
+  :root[data-theme="dark"] .toggle button[aria-pressed="true"] { background: var(--accent) !important; color: #fff !important; }
+
+  /* Filter pills: active uses accent, inactive uses panel */
+  :root[data-theme="dark"] .filter-pill { color: var(--muted) !important; }
+  :root[data-theme="dark"] .filter-pill.active { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
+
+  /* Tables */
+  :root[data-theme="dark"] table.orders,
+  :root[data-theme="dark"] table.inv,
+  :root[data-theme="dark"] table.intake,
+  :root[data-theme="dark"] table.data,
+  :root[data-theme="dark"] table.items {
+    color: var(--text) !important;
+  }
+  :root[data-theme="dark"] table.orders tbody tr:hover,
+  :root[data-theme="dark"] table.inv tbody tr:hover,
+  :root[data-theme="dark"] table.intake tbody tr:hover,
+  :root[data-theme="dark"] table.data tbody tr:hover {
+    background: color-mix(in srgb, var(--accent-soft) 25%, transparent) !important;
+  }
+
+  /* Price tags / KSh amounts in cards */
+  :root[data-theme="dark"] .revenue-total {
+    background: var(--mint) !important;
+    border-color: var(--mint-line) !important;
+    color: var(--text) !important;
+  }
+
+  /* Badges: light text on their colored background */
+  :root[data-theme="dark"] .badge.on_sale { background: var(--mint) !important; color: var(--text) !important; border-color: var(--mint-line) !important; }
+  :root[data-theme="dark"] .badge.reserved { background: color-mix(in srgb, var(--peach) 60%, var(--panel)) !important; color: var(--text) !important; border-color: var(--peach-line) !important; }
+  :root[data-theme="dark"] .badge.sold { background: var(--accent-soft) !important; color: var(--text) !important; border-color: var(--accent) !important; }
+  :root[data-theme="dark"] .badge.deleted { background: var(--line) !important; color: var(--muted) !important; border-color: var(--line) !important; }
+
+  /* Toggle section heading / labels */
+  :root[data-theme="dark"] .panel-title { color: var(--text) !important; }
+
+  /* Mobile */
+  @media (max-width: 760px) {
+    .app { grid-template-columns: minmax(0, 1fr) !important; }
+    .side { position: fixed; z-index: 30; left: 0; width: 220px; transform: translateX(-100%); visibility: hidden; transition: transform .25s, visibility .25s; }
+    .scrim { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: none; }
+    .app.nav-open .side, .app:has(#menu-btn[aria-expanded="true"]) .side { transform: none; visibility: visible; }
+    .app.nav-open .scrim, .app:has(#menu-btn[aria-expanded="true"]) .scrim { display: block; }
+    .menu-btn { display: grid; }
+    .top { flex-wrap: wrap; gap: 10px; margin: 10px; }
+    .top h1 { font-size: 1.1rem; }
+    .search { order: 1; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+
+<body>
+<!-- sprite + app markup unchanged -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M3 6h18"/>
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+      <path d="M10 11v6"/>
+      <path d="M14 11v6"/>
+    </symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
@@ -42,7 +258,6 @@
 
 <div class="app">
   <div class="scrim" data-nav-close></div>
-
   <aside class="side" id="side" aria-label="Main">
     <div class="profile">
       <span class="avatar">
@@ -51,7 +266,6 @@
       <strong class="p-name">{{ user.get_full_name|default:user.username }}</strong>
       <span class="p-mail">{{ user.email }}</span>
     </div>
-
     <nav class="nav">
       {% for key, label, url, icon in nav %}
         <a href="{% url url %}" class="{% if key == active %}active{% endif %}"{% if key == active %} aria-current="page"{% endif %}>
@@ -59,7 +273,6 @@
         </a>
       {% endfor %}
     </nav>
-
     <form method="post" action="{% url 'dashboard:logout' %}" class="logout">
       {% csrf_token %}
       <button type="submit"><svg class="i"><use href="#i-power"/></svg>Logout</button>
@@ -72,18 +285,15 @@
         <svg class="i"><use href="#i-menu"/></svg>
       </button>
       <h1>{% block heading %}Welcome {{ user.first_name|default:user.username }}!{% endblock %}</h1>
-
       <form class="search" role="search" method="get" action="{% url 'dashboard:orders' %}">
-        <input type="search" name="q" placeholder="Search orders" aria-label="Search orders">
+        <input type="search" name="q" placeholder="Search" aria-label="Search orders">
         <button type="submit" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
       </form>
-
       <button type="button" class="theme" id="theme-toggle" role="switch" aria-checked="false" aria-label="Dark mode">
         <svg class="i sun"><use href="#i-sun"/></svg>
         <svg class="i moon"><use href="#i-moon"/></svg>
         <span class="knob"></span>
       </button>
-
       <a class="icon-btn bell" href="{% url 'dashboard:orders' %}?show=paid"
          aria-label="{% if to_process %}{{ to_process }} paid order{{ to_process|pluralize }} to process{% else %}No orders to process{% endif %}"
          title="{% if to_process %}{{ to_process }} paid order{{ to_process|pluralize }} to process{% else %}Nothing to process{% endif %}">
@@ -91,8 +301,8 @@
         {% if to_process %}<span class="badge">{% if to_process > 9 %}9+{% else %}{{ to_process }}{% endif %}</span>{% endif %}
       </a>
     </header>
-
-    {% block content %}{% endblock %}
+    {% block content %}
+    {% endblock %}
   </div>
 </div>
 

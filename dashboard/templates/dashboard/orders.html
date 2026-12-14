@@ -1,0 +1,214 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Orders{% endblock %}
+{% block heading %}Orders{% endblock %}
+
+{% block head %}
+<style>
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+.orders-wrap { margin: 16px 16px 0; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.stat {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.stat:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgb(31 43 51 / .06); }
+.stat b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.stat small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.stat.warn { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
+.stat.mint { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
+.stat.blue { background: color-mix(in srgb, var(--accent-soft) 40%, #fff); border-color: var(--accent); }
+
+.tile { display: inline-grid; place-items: center; flex: none; width: 48px; height: 44px; border-radius: 10px; border: 1px solid; font-size: 1.15rem; }
+.tile.mint { background: var(--mint); border-color: var(--mint-line); }
+.tile.peach { background: var(--peach); border-color: var(--peach-line); }
+.tile.blue { background: var(--accent-soft); border-color: var(--accent); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 16px 0; }
+.toolbar .search {
+  display: flex; flex: 1 1 260px; min-width: 220px;
+  border: 1.5px solid var(--accent); border-radius: 999px;
+  overflow: hidden; background: #fff;
+}
+.toolbar .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 14px; font-size: .85rem; }
+.toolbar .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-pill {
+  display: inline-flex; align-items: center; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; font-size: .78rem; font-weight: 800; color: var(--muted);
+}
+.filter-pill:hover { border-color: var(--accent); color: var(--text); }
+.filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.table-wrap { margin-top: 16px; overflow-x: auto; }
+table.orders { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; min-width: 900px; }
+table.orders thead th {
+  text-align: left; font-size: .72rem; text-transform: uppercase;
+  letter-spacing: .03em; color: var(--muted);
+  padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+table.orders tbody td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.orders tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%, transparent); }
+
+.order-ref { font-weight: 800; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.customer { display: flex; flex-direction: column; }
+.customer .name { font-weight: 800; }
+.customer .meta { font-size: .72rem; color: var(--muted); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: .72rem; font-weight: 800; border: 1px solid; white-space: nowrap;
+}
+.badge.pending { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
+.badge.paid { background: var(--mint); border-color: var(--mint-line); }
+.badge.processing { background: var(--accent-soft); border-color: var(--accent); }
+.badge.shipped { background: var(--mint); border-color: var(--mint-line); }
+.badge.delivered { background: var(--mint); border-color: var(--mint-line); }
+.badge.cancelled { background: #eee; border-color: #ccc; color: var(--muted); }
+
+.pay-state { font-size: .7rem; font-weight: 800; color: var(--muted); margin-left: 6px; }
+.pay-state.paid { color: var(--mint-line); }
+.pay-state.failed { color: var(--danger); }
+.pay-state.waiting { color: var(--peach-line); }
+
+.actions { display: flex; gap: 6px; justify-content: flex-end; }
+.icon-btn {
+  display: grid; place-items: center; width: 32px; height: 32px;
+  border-radius: 8px; border: 1px solid var(--line); background: #fff;
+}
+.icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+.empty-state { text-align: center; padding: 40px 16px; color: var(--muted); font-size: .88rem; }
+.empty-state b { display: block; color: var(--text); font-size: 1rem; margin-bottom: 6px; }
+
+.pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.pager-links { display: flex; gap: 6px; }
+.pager-links a, .pager-links span { min-width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 800; }
+.pager-links span.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<section class="panel orders-wrap">
+  <h2 class="panel-title">Orders overview</h2>
+  <div class="stats">
+    <a class="stat" href="?status=all">
+      <span class="tile blue"><svg class="i"><use href="#i-layers"/></svg></span>
+      <span><b>{{ kpi.total }}</b><small>Total orders</small></span>
+    </a>
+    <a class="stat mint" href="?status=paid">
+      <span class="tile mint"><svg class="i"><use href="#i-cart"/></svg></span>
+      <span><b>{{ kpi.paid }}</b><small>Paid · to process</small></span>
+    </a>
+    <a class="stat warn" href="?status=pending">
+      <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
+      <span><b>{{ kpi.pending }}</b><small>Awaiting payment</small></span>
+    </a>
+    <a class="stat" href="?status=delivered">
+      <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ kpi.delivered }}</b><small>Delivered</small></span>
+    </a>
+    <a class="stat blue" href="?status=all">
+      <span class="tile blue"><svg class="i"><use href="#i-chart"/></svg></span>
+      <span><b>{{ kpi.revenue_label }}</b><small>Revenue (excl. cancelled)</small></span>
+    </a>
+  </div>
+</section>
+
+<div class="toolbar">
+  <form class="search" method="get" action="{% url 'dashboard:orders' %}" role="search">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search reference, customer, phone or product" aria-label="Search orders">
+    <button type="submit" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+  </form>
+
+  <div class="filters" role="group" aria-label="Filter by status">
+    {% for key, label in statuses %}
+    <a class="filter-pill {% if status == key %}active{% endif %}"
+       href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="panel orders-wrap" aria-label="Orders">
+  <div class="table-wrap">
+    {% if orders %}
+    <table class="orders">
+      <thead>
+        <tr>
+          <th>Reference</th>
+          <th>Customer</th>
+          <th>Items</th>
+          <th>Total</th>
+          <th>Status</th>
+          <th>Placed</th>
+          <th style="text-align:right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td><span class="order-ref">{{ o.reference }}</span></td>
+          <td>
+            <div class="customer">
+              <span class="name">{{ o.full_name }}</span>
+              <span class="meta">{{ o.email }}{% if o.phone %} · {{ o.phone }}{% endif %}</span>
+            </div>
+          </td>
+          <td>{{ o.item_count }}</td>
+          <td>{{ o.total_label }}</td>
+          <td>
+            <span class="badge {{ o.status }}">{{ o.status_label }}</span>
+            {% if o.payment_state != 'paid' and o.status != 'cancelled' %}
+              <span class="pay-state {{ o.payment_state }}">· {{ o.payment_state }}</span>
+            {% endif %}
+          </td>
+          <td>{{ o.created_at|date:"M j, Y · H:i" }}</td>
+          <td>
+            <div class="actions">
+              <a class="icon-btn" href="{% url 'dashboard:order_detail' o.pk %}" title="View" aria-label="View order {{ o.reference }}">
+                <svg class="i"><use href="#i-info"/></svg>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <b>No orders found</b>
+      {% if q or status != "all" %}
+        Try another filter or clear your search.
+      {% else %}
+        Orders will appear here as soon as a customer checks out.
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if page_obj and page_obj.paginator.num_pages > 1 %}
+  <div class="pager">
+    <span>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
+    <div class="pager-links">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}">‹</a>
+      {% endif %}
+      <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

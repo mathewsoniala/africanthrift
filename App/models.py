@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
+from django.core.cache import cache
 
 phone_validator = RegexValidator(
     regex=r'^\+?[0-9\s\-]{9,15}$',
@@ -212,6 +213,14 @@ class ProductQuerySet(SoftDeleteQuerySet):
         return self.filter(reserved_order=order).update(
             reserved_order=None, reserved_until=None)
 
+    # on ProductQuerySet
+    def release_all(self):
+        now = timezone.now()
+        return self.filter(
+            Q(reserved_until__isnull=False) & Q(reserved_until__lt=now) |
+            Q(reserved_until__isnull=False)  # also catch orphaned holds
+        ).update(reserved_order=None, reserved_until=None)
+
 
 class ProductManager(SoftDeleteManager):
     queryset_class = ProductQuerySet
@@ -311,6 +320,16 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def inventory_status(self):
+        if self.is_sold:
+            return "sold"
+        if self.is_deleted:
+            return "deleted"
+        if self.is_on_hold:
+            return "reserved"
+        return "on_sale"
 
 
 # =====================================================================
@@ -521,3 +540,52 @@ class SellerApplication(models.Model):
 
     def __str__(self):
         return f"{self.business} ({self.name})"
+
+
+class StoreSettings(models.Model):
+    """Single-row store settings. Use StoreSettings.load()."""
+    store_name        = models.CharField(max_length=120, default="EliteHockey")
+    store_email       = models.EmailField(blank=True)
+    store_phone       = models.CharField(max_length=20, blank=True)
+    currency_label    = models.CharField(max_length=8, default="KSh")
+
+    delivery_fee      = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    commission_rate   = models.DecimalField(max_digits=5, decimal_places=4, default="0.10")
+    min_payout_amount = models.DecimalField(max_digits=10, decimal_places=2, default=1000)
+
+    updated_at        = models.DateTimeField(auto_now=True)
+    updated_by        = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "Store settings"
+        verbose_name_plural = "Store settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1          # enforce singleton
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self):
+        return
+
+
+SETTINGS_CACHE_KEY = "store_settings_v1"
+SETTINGS_CACHE_SECONDS = 60
+
+def get_store_settings():
+    """Return the singleton StoreSettings, cached for 60s."""
+    data = cache.get(SETTINGS_CACHE_KEY)
+    if data is None:
+        data = StoreSettings.load()
+        cache.set(SETTINGS_CACHE_KEY, data, SETTINGS_CACHE_SECONDS)
+    return data

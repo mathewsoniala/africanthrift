@@ -1,0 +1,343 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Reporting{% endblock %}
+{% block heading %}Reporting{% endblock %}
+
+{% block head %}
+<style>
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
+.reports-wrap { margin: 16px 16px 0; }
+
+/* KPI cards */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.stat {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.stat:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgb(31 43 51 / .06); }
+.stat b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.stat small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.stat.mint { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
+.stat.warn { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
+.stat.blue { background: color-mix(in srgb, var(--accent-soft) 40%, #fff); border-color: var(--accent); }
+
+.tile { display: inline-grid; place-items: center; flex: none; width: 48px; height: 44px; border-radius: 10px; border: 1px solid; font-size: 1.15rem; }
+.tile.mint { background: var(--mint); border-color: var(--mint-line); }
+.tile.peach { background: var(--peach); border-color: var(--peach-line); }
+.tile.blue { background: var(--accent-soft); border-color: var(--accent); }
+
+/* Range selector */
+.range-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 16px 0; }
+.range-row .label { font-size: .78rem; color: var(--muted); font-weight: 800; margin-right: 4px; }
+.filter-pill {
+  display: inline-flex; align-items: center; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; font-size: .78rem; font-weight: 800; color: var(--muted);
+}
+.filter-pill:hover { border-color: var(--accent); color: var(--text); }
+.filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Grid layout */
+.grid { display: grid; gap: 16px; padding: 16px 16px 0; }
+.grid.two { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.grid.two-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+/* Revenue chart */
+.chart { position: relative; height: 240px; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart .axis { stroke: var(--line); stroke-width: 1; }
+.chart .grid-line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chart .area { fill: var(--accent-soft); opacity: .35; }
+.chart .dot { fill: var(--accent); }
+.chart text { fill: var(--muted); font-size: 10px; }
+.chart-empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 40px 0; }
+
+/* Status breakdown */
+.status-list { display: grid; gap: 10px; }
+.status-row {
+  display: grid; grid-template-columns: 1fr auto auto;
+  align-items: center; gap: 12px;
+  font-size: .82rem;
+}
+.status-row .bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.status-row .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.status-row .count { font-weight: 800; }
+.status-row .pct { font-size: .72rem; color: var(--muted); min-width: 42px; text-align: right; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+table.data { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; }
+table.data thead th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data tbody td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.data tbody tr:last-child td { border-bottom: 0; }
+table.data td.num, table.data th.num { text-align: right; }
+
+.rank {
+  display: inline-grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 6px;
+  background: var(--accent-soft); border: 1px solid var(--accent);
+  font-size: .72rem; font-weight: 800;
+}
+.p-name { font-weight: 800; }
+.p-meta { font-size: .72rem; color: var(--muted); }
+
+.empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 24px 8px; }
+
+/* M-Pesa summary */
+.mpesa { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.mpesa .cell {
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #fff;
+}
+.mpesa .cell b { display: block; font-size: 1.1rem; font-weight: 800; }
+.mpesa .cell small { font-size: .72rem; color: var(--muted); }
+.mpesa .cell.paid { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
+.mpesa .cell.waiting { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
+.mpesa .cell.failed { background: #fff; border-color: var(--line); }
+
+@media (max-width: 1000px) {
+  .grid.two, .grid.two-even { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .reports-wrap, .range-row, .grid { margin-left: 12px; margin-right: 12px; }
+  .grid { padding: 12px 0 0; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI cards -->
+<section class="panel reports-wrap">
+  <h2 class="panel-title">Performance summary</h2>
+  <div class="stats">
+    <div class="stat mint">
+      <span class="tile mint"><svg class="i"><use href="#i-chart"/></svg></span>
+      <span><b>{{ kpi.revenue_label }}</b><small>Total revenue</small></span>
+    </div>
+    <div class="stat blue">
+      <span class="tile blue"><svg class="i"><use href="#i-cart"/></svg></span>
+      <span><b>{{ kpi.paid_count }}</b><small>Paid orders</small></span>
+    </div>
+    <div class="stat">
+      <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ kpi.aov_label }}</b><small>Average order value</small></span>
+    </div>
+    <div class="stat mint">
+      <span class="tile mint"><svg class="i"><use href="#i-layers"/></svg></span>
+      <span><b>{{ kpi.items_sold }}</b><small>Items sold</small></span>
+    </div>
+    <div class="stat">
+      <span class="tile blue"><svg class="i"><use href="#i-trend"/></svg></span>
+      <span><b>{{ kpi.success_rate_label }}</b><small>Payment success rate</small></span>
+    </div>
+    <div class="stat">
+      <span class="tile mint"><svg class="i"><use href="#i-box"/></svg></span>
+      <span><b>{{ kpi.sell_through_label }}</b><small>Sell-through</small></span>
+    </div>
+  </div>
+</section>
+
+<!-- Range selector -->
+<div class="range-row" role="group" aria-label="Time range">
+  <span class="label">Range:</span>
+  {% for key, label in ranges %}
+    <a class="filter-pill {% if key == range_key %}active{% endif %}"
+       href="?range={{ key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<!-- Revenue chart + Status breakdown -->
+<div class="grid two">
+  <section class="panel" aria-labelledby="rev-h">
+    <h2 id="rev-h" class="panel-title">Revenue over time</h2>
+    <div class="chart" id="revenue-chart"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="st-h">
+    <h2 id="st-h" class="panel-title">Order status breakdown</h2>
+    {% if status_breakdown %}
+    <div class="status-list">
+      {% for s in status_breakdown %}
+      <div class="status-row">
+        <span>{{ s.label }}</span>
+        <span class="bar"><i style="width: {{ s.pct }}%"></i></span>
+        <span class="count">{{ s.count }} <span class="pct">({{ s.pct|floatformat:1 }}%)</span></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">No orders in this period.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Top products + Top brands -->
+<div class="grid two-even">
+  <section class="panel" aria-labelledby="tp-h">
+    <h2 id="tp-h" class="panel-title">Top products</h2>
+    {% if top_products %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product</th>
+            <th class="num">Units</th>
+            <th class="num">Revenue</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in top_products %}
+          <tr>
+            <td><span class="rank">{{ forloop.counter }}</span></td>
+            <td>
+              {% if p.product_id %}
+                <a class="p-name" href="{% url 'dashboard:product_detail' p.product_id %}">{{ p.product_name }}</a>
+              {% else %}
+                <span class="p-name">{{ p.product_name }}</span>
+              {% endif %}
+            </td>
+            <td class="num">{{ p.units }}</td>
+            <td class="num">{{ p.revenue_label }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No paid orders in this period.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="tb-h">
+    <h2 id="tb-h" class="panel-title">Top brands</h2>
+    {% if top_brands %}
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Brand</th>
+            <th class="num">Units</th>
+            <th class="num">Revenue</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in top_brands %}
+          <tr>
+            <td><span class="rank">{{ forloop.counter }}</span></td>
+            <td><span class="p-name">{{ b.brand|default:"—" }}</span></td>
+            <td class="num">{{ b.units }}</td>
+            <td class="num">{{ b.revenue_label }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty">No paid orders in this period.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- M-Pesa summary -->
+<section class="panel reports-wrap" aria-labelledby="mp-h">
+  <h2 id="mp-h" class="panel-title">M-Pesa payments</h2>
+  <div class="mpesa">
+    <div class="cell paid">
+      <b>{{ mpesa_summary.paid }}</b>
+      <small>Paid</small>
+    </div>
+    <div class="cell waiting">
+      <b>{{ mpesa_summary.waiting }}</b>
+      <small>Awaiting prompt response</small>
+    </div>
+    <div class="cell failed">
+      <b>{{ mpesa_summary.failed }}</b>
+      <small>Failed / cancelled</small>
+    </div>
+  </div>
+</section>
+
+{{ chart_payload|json_script:"report-chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var dataEl = document.getElementById('report-chart-data');
+  var host = document.getElementById('revenue-chart');
+  if (!dataEl || !host) return;
+
+  var data;
+  try { data = JSON.parse(dataEl.textContent); } catch (e) { data = null; }
+  if (!data || !data.days || data.days.length === 0) {
+    host.innerHTML = '<p class="chart-empty">No paid orders in this period yet.</p>';
+    return;
+  }
+
+  // --- SVG geometry ---
+  var W = host.clientWidth || 600;
+  var H = host.clientHeight || 240;
+  var padL = 44, padR = 12, padT = 12, padB = 28;
+  var innerW = W - padL - padR;
+  var innerH = H - padT - padB;
+  var n = data.days.length;
+  var maxV = Math.max.apply(null, data.revenue);
+  if (maxV <= 0) maxV = 1;
+
+  var stepX = n > 1 ? innerW / (n - 1) : 0;
+  var x = function (i) { return padL + i * stepX; };
+  var y = function (v) { return padT + innerH - (v / maxV) * innerH; };
+
+  var points = data.revenue.map(function (v, i) { return x(i) + ',' + y(v); });
+  var linePath = 'M' + points.join(' L');
+  var areaPath = linePath + ' L' + x(n - 1) + ',' + (padT + innerH) +
+                 ' L' + x(0) + ',' + (padT + innerH) + ' Z';
+
+  // Y-axis ticks (4 gridlines)
+  var ticks = 4;
+  var gridLines = '', yLabels = '';
+  for (var t = 0; t <= ticks; t++) {
+    var val = (maxV / ticks) * t;
+    var yy = y(val);
+    gridLines += '<line class="grid-line" x1="' + padL + '" x2="' + (W - padR) +
+                 '" y1="' + yy + '" y2="' + yy + '"/>';
+    yLabels += '<text x="' + (padL - 6) + '" y="' + (yy + 3) + '" text-anchor="end">' +
+               Math.round(val).toLocaleString() + '</text>';
+  }
+
+  // X-axis labels (max ~6 to avoid crowding)
+  var labelEvery = Math.max(1, Math.ceil(n / 6));
+  var xLabels = '';
+  data.days.forEach(function (d, i) {
+    if (i % labelEvery === 0 || i === n - 1) {
+      var parts = d.split('-');
+      var label = parts[1] + '/' + parts[2];
+      xLabels += '<text x="' + x(i) + '" y="' + (H - 8) +
+                 '" text-anchor="middle">' + label + '</text>';
+    }
+  });
+
+  var dots = data.revenue.map(function (v, i) {
+    return '<circle class="dot" cx="' + x(i) + '" cy="' + y(v) + '" r="2.5"/>';
+  }).join('');
+
+  host.innerHTML =
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Revenue chart">' +
+      gridLines +
+      '<path class="area" d="' + areaPath + '"/>' +
+      '<path class="line" d="' + linePath + '"/>' +
+      dots +
+      yLabels +
+      xLabels +
+    '</svg>';
+})();
+</script>
+{% endblock %}

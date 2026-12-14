@@ -120,7 +120,6 @@
         animation: pf-fade 0.4s ease backwards;
     }
 
-    /* Cards appear one after another, gently */
     .pf-card:nth-child(2) { animation-delay: 0.04s; }
     .pf-card:nth-child(3) { animation-delay: 0.08s; }
     .pf-card:nth-child(4) { animation-delay: 0.12s; }
@@ -193,7 +192,7 @@
     .pf-media img {
         width: 100%;
         height: 100%;
-        object-fit: contain;       /* whole shoe stays visible, never stretched */
+        object-fit: contain;
         filter: drop-shadow(0 8px 10px rgba(31, 42, 55, 0.12));
         transition: transform 0.35s ease, opacity 0.2s ease;
     }
@@ -216,13 +215,12 @@
         font-weight: 700;
         line-height: 1.3;
         color: var(--pf-ink);
-        /* show at most 2 lines, then "..." */
         display: -webkit-box;
         -webkit-line-clamp: 2;
         line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-        min-height: 2.6em;          /* keeps every card the same height, optional */
+        min-height: 2.6em;
     }
 
     .pf-size { font-size: 0.78rem; color: var(--pf-muted); margin: 0.15rem 0 0.8rem; }
@@ -241,7 +239,6 @@
     .pf-rating .fa-star { color: var(--pf-star); }
     .pf-rating .pf-reviews { color: var(--pf-muted); }
 
-    /* Buttons on the card */
     .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.9rem; }
 
     .pf-btn {
@@ -261,7 +258,6 @@
     .pf-buy { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
     .pf-buy:hover { background: var(--pf-accent-dark); border-color: var(--pf-accent-dark); color: #fff; }
 
-    /* Buttons are switched off while another customer is paying for the pair */
     .pf-btn:disabled,
     .pf-btn:disabled:hover {
         background: var(--pf-soft);
@@ -301,7 +297,6 @@
     .pf-more button:hover { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
     .pf-more button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 
-    /* Hover effects only on devices with a real mouse, so nothing sticks after a tap */
     @media (hover: hover) {
         .pf-card:hover {
             transform: translateY(-4px);
@@ -309,7 +304,7 @@
             box-shadow: 0 18px 34px -22px rgba(31, 42, 55, 0.35);
         }
 
-        .pf-card:hover .pf-media img { transform: scale(1.04); }   /* a gentle zoom, no tilt */
+        .pf-card:hover .pf-media img { transform: scale(1.04); }
     }
 
     /* ---------- Quick view modal ---------- */
@@ -324,7 +319,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        height: 320px;                 /* constant height */
+        height: 320px;
         border-radius: 16px;
         background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
         padding: 1rem;
@@ -363,7 +358,6 @@
 
     .qv-hold[hidden] { display: none; }
 
-    /* Sizes are information only: plain tags, not buttons */
     .qv-size-label { font-size: 0.85rem; font-weight: 600; margin: 0 0 0.4rem; color: var(--pf-ink); }
     .qv-size-label small { font-weight: 400; color: var(--pf-muted); }
 
@@ -568,8 +562,16 @@
 
         var state = { category: 'all', sort: 'featured', expanded: false };
 
+        // Fisher–Yates shuffle — fresh order on every page load when sort === 'featured'
+        function shuffle(arr) {
+            for (var i = arr.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+            }
+            return arr;
+        }
+
         // ---------- Category chips (built from the cards themselves) ----------
-        // Called again whenever a card disappears, so a category with no shoes left loses its chip.
         function buildChips() {
             var categories = [];
             cards.forEach(function (c) {
@@ -595,24 +597,31 @@
 
         buildChips();
 
-        // ---------- Filter, sort, limit ----------
+        // ---------- Sorters for explicit options only ----------
+        // 'featured' is handled by shuffle() inside apply()
         var sorters = {
-            'featured': function (a, b) { return Number(a.dataset.index) - Number(b.dataset.index); },
-            'price-asc': function (a, b) { return Number(a.dataset.price) - Number(b.dataset.price); },
+            'price-asc':  function (a, b) { return Number(a.dataset.price) - Number(b.dataset.price); },
             'price-desc': function (a, b) { return Number(b.dataset.price) - Number(a.dataset.price); },
-            'rating': function (a, b) { return Number(b.dataset.rating) - Number(a.dataset.rating); }
+            'rating':     function (a, b) { return Number(b.dataset.rating) - Number(a.dataset.rating); }
         };
 
+        // ---------- Filter, sort (or shuffle), limit ----------
         function apply() {
             var list = cards.filter(function (c) {
                 return state.category === 'all' || c.dataset.category === state.category;
-            }).sort(sorters[state.sort]);
+            });
+
+            if (state.sort === 'featured') {
+                list = shuffle(list);                        // ← fresh order every refresh
+            } else {
+                list.sort(sorters[state.sort]);
+            }
 
             cards.forEach(function (c) { c.hidden = true; });
 
             var shown = 0;
             list.forEach(function (c, i) {
-                grid.appendChild(c);                       // puts the card in sorted order
+                grid.appendChild(c);                         // puts the card in the new order
                 var visible = state.expanded || i < INITIAL;
                 c.hidden = !visible;
                 if (visible) shown++;
@@ -670,7 +679,7 @@
             goCheckout();
         });
 
-        // ---------- Quick view (view only) ----------
+        // ---------- Quick view ----------
         var qvEl = document.getElementById('quickViewModal');
         var qvImg = document.getElementById('qvImg');
         var qvIcon = document.getElementById('qvIcon');
@@ -702,13 +711,11 @@
             ratingEl.appendChild(star);
             ratingEl.appendChild(document.createTextNode(' ' + ratingText(current)));
 
-            // Another customer is paying for this pair: show a note and switch the buttons off
             var held = current.hold === '1';
             qvHold.hidden = !held;
             qvAdd.disabled = held;
             qvBuy.disabled = held;
 
-            // Picture, with a placeholder icon if there is none or it fails to load
             if (current.image) {
                 qvImg.hidden = false;
                 qvIcon.hidden = true;
@@ -721,7 +728,6 @@
                 qvImg.removeAttribute('src');
             }
 
-            // Sizes the seller listed: shown as plain tags, nothing to click
             qvSizes.replaceChildren();
             if (current.size) {
                 current.size.split(' / ').forEach(function (s) {
@@ -738,7 +744,6 @@
                 qvSizes.appendChild(none);
             }
 
-            // Point the heart at this product, then sync its state
             qvHeart.dataset.id = current.id;
             qvHeart.dataset.name = current.name;
             qvHeart.dataset.price = current.price;
@@ -754,7 +759,6 @@
             openQuickView(trigger.closest('.pf-card'));
         });
 
-        // Add from the quick view: close it first, then show the cart drawer
         function addFromQuickView(buyNow) {
             if (!current || current.hold === '1') return;
             if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable the cart.'); return; }
@@ -773,7 +777,7 @@
         qvAdd.addEventListener('click', function () { addFromQuickView(false); });
         qvBuy.addEventListener('click', function () { addFromQuickView(true); });
 
-        // ---------- Live stock: sold pairs disappear, held pairs are switched off ----------
+        // ---------- Live stock ----------
         function setHold(card, held) {
             card.dataset.hold = held ? '1' : '';
             card.classList.toggle('is-held', held);
@@ -781,7 +785,6 @@
             if (badge) badge.hidden = !held;
             card.querySelectorAll('.pf-add, .pf-buy').forEach(function (b) { b.disabled = held; });
 
-            // Keep the quick view in step if it is open on this pair
             if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
                 qvHold.hidden = !held;
                 qvAdd.disabled = held;
@@ -793,7 +796,6 @@
             var i = cards.indexOf(card);
             if (i > -1) cards.splice(i, 1);
 
-            // If someone is looking at this pair in the quick view, close it
             if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
                 bootstrap.Modal.getOrCreateInstance(qvEl).hide();
             }
@@ -805,7 +807,7 @@
         function checkAvailability() {
             if (checking || !cards.length) return;
 
-            var ids = cards.slice(0, 300).map(function (c) { return c.dataset.id; });   // the server reads up to 300 ids
+            var ids = cards.slice(0, 300).map(function (c) { return c.dataset.id; });
             checking = true;
 
             fetch(AVAILABILITY_URL + '?ids=' + encodeURIComponent(ids.join(',')), {
@@ -823,9 +825,9 @@
                 var removed = false;
 
                 cards.slice().forEach(function (card) {
-                    if (ids.indexOf(card.dataset.id) === -1) return;       // not part of this check
+                    if (ids.indexOf(card.dataset.id) === -1) return;
                     if (available.indexOf(card.dataset.id) === -1) {
-                        removeCard(card);                                  // sold or taken off sale
+                        removeCard(card);
                         removed = true;
                     } else {
                         setHold(card, onHold.indexOf(card.dataset.id) !== -1);
@@ -834,16 +836,16 @@
 
                 if (removed) { buildChips(); apply(); }
             })
-            .catch(function () { /* offline or server busy: try again next time */ })
+            .catch(function () {})
             .then(function () { checking = false; });
         }
 
         setInterval(checkAvailability, POLL_SECONDS * 1000);
         document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) checkAvailability();       // check straight away when the tab comes back
+            if (!document.hidden) checkAvailability();
         });
         window.addEventListener('pageshow', function (e) {
-            if (e.persisted) checkAvailability();            // page restored from the back/forward cache
+            if (e.persisted) checkAvailability();
         });
         checkAvailability();
     });
