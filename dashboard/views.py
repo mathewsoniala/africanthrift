@@ -21,11 +21,12 @@ from django.views.decorators.http import require_POST
 
 from App.finance import seller_finance
 from App.models import (Order, OrderItem, Payout, Product, SETTINGS_CACHE_KEY,
-                        Seller, SellerApplication, StoreSettings)
+                        Seller, SellerApplication, StoreSettings, Brand, Category)
 from App.views import CUSTOMER_CARE_FAQS, SIZE_GUIDE, STORE_NAME
 
 from . import stats
-from .forms import AdminAuthenticationForm, ProductForm, StoreSettingsForm
+from .forms import AdminAuthenticationForm, ProductForm, StoreSettingsForm, BrandForm, CategoryForm
+
 
 
 LOGIN_TEMPLATE = 'dashboard/login.html'
@@ -35,15 +36,17 @@ MAX_FAILED_LOGINS = 5
 LOCKOUT_SECONDS = 15 * 60
 
 NAV = [
-    ('dashboard', 'Dashboard', 'dashboard:home',      'i-grid'),
-    ('inventory', 'Inventory', 'dashboard:inventory', 'i-box'),
-    ('orders',    'Orders',    'dashboard:orders',    'i-layers'),
-    ('purchase',  'Purchase',  'dashboard:purchase',  'i-cart'),
-    ('reports',   'Reporting', 'dashboard:reports',   'i-chart'),
-    ('payouts',   'Payouts',   'dashboard:payouts',   'i-cash'),
-    ('sellers',   'Sellers',   'dashboard:sellers',   'i-users'),
-    ('support',   'Support',   'dashboard:support',   'i-wrench'),
-    ('settings',  'Settings',  'dashboard:settings',  'i-gear'),
+    ('dashboard',  'Dashboard',  'dashboard:home',       'i-grid'),
+    ('inventory',  'Inventory',  'dashboard:inventory',  'i-box'),
+    ('brands',     'Brands',     'dashboard:brands',     'i-trend'),
+    ('categories', 'Categories', 'dashboard:categories', 'i-layers'),
+    ('orders',     'Orders',     'dashboard:orders',     'i-layers'),
+    ('purchase',   'Purchase',   'dashboard:purchase',   'i-cart'),
+    ('reports',    'Reporting',  'dashboard:reports',    'i-chart'),
+    ('payouts',    'Payouts',    'dashboard:payouts',    'i-cash'),
+    ('sellers',    'Sellers',    'dashboard:sellers',    'i-users'),
+    ('support',    'Support',    'dashboard:support',    'i-wrench'),
+    ('settings',   'Settings',   'dashboard:settings',   'i-gear'),
 ]
 
 _S = Order.Status
@@ -909,3 +912,126 @@ def SellerActivate(request, pk):
     seller.save(update_fields=["is_active", "approved_at", "updated_at"])
     messages.success(request, f"{seller.business} reactivated.")
     return redirect("dashboard:seller_detail", pk=seller.pk)
+
+# ---------- Brands ----------
+@dashboard_required
+def Brands(request):
+    q = request.GET.get("q", "").strip()
+    qs = Brand.objects.all().order_by("display_order", "name")
+    if q:
+        qs = qs.filter(name__icontains=q)
+    context = base_context(request, "brands")
+    context.update({
+        "brands": qs,
+        "q": q,
+        "kpi": {
+            "total":  Brand.objects.count(),
+            "active": Brand.objects.filter(is_active=True).count(),
+        },
+    })
+    return render(request, "dashboard/brands.html", context)
+
+
+@dashboard_required
+def BrandAdd(request):
+    if request.method == "POST":
+        form = BrandForm(request.POST, request.FILES)
+        if form.is_valid():
+            brand = form.save()
+            messages.success(request, f"Brand “{brand.name}” added.")
+            return redirect("dashboard:brands")
+    else:
+        form = BrandForm()
+
+    context = base_context(request, "brands")
+    context.update({"form": form, "is_edit": False})
+    return render(request, "dashboard/brand_form.html", context)
+
+
+@dashboard_required
+def BrandEdit(request, pk):
+    brand = get_object_or_404(Brand, pk=pk)
+    if request.method == "POST":
+        form = BrandForm(request.POST, request.FILES, instance=brand)
+        if form.is_valid():
+            brand = form.save()
+            messages.success(request, f"Brand “{brand.name}” updated.")
+            return redirect("dashboard:brands")
+    else:
+        form = BrandForm(instance=brand)
+
+    context = base_context(request, "brands")
+    context.update({"form": form, "is_edit": True, "brand": brand})
+    return render(request, "dashboard/brand_form.html", context)
+
+
+@dashboard_required
+@require_POST
+def BrandDelete(request, pk):
+    brand = get_object_or_404(Brand, pk=pk)
+    name = brand.name
+    brand.delete()
+    messages.success(request, f"Brand “{name}” deleted.")
+    return redirect("dashboard:brands")
+
+
+# ---------- Categories ----------
+@dashboard_required
+def Categories(request):
+    q = request.GET.get("q", "").strip()
+    qs = Category.objects.all().order_by("sort_order", "name")
+    if q:
+        qs = qs.filter(name__icontains=q)
+    context = base_context(request, "categories")
+    context.update({
+        "categories": qs,
+        "q": q,
+        "kpi": {
+            "total":  Category.objects.count(),
+            "active": Category.objects.filter(is_active=True).count(),
+        },
+    })
+    return render(request, "dashboard/categories.html", context)
+
+
+@dashboard_required
+def CategoryAdd(request):
+    if request.method == "POST":
+        form = CategoryForm(request.POST, request.FILES)
+        if form.is_valid():
+            cat = form.save()
+            messages.success(request, f"Category “{cat.name}” added.")
+            return redirect("dashboard:categories")
+    else:
+        form = CategoryForm()
+
+    context = base_context(request, "categories")
+    context.update({"form": form, "is_edit": False})
+    return render(request, "dashboard/category_form.html", context)
+
+
+@dashboard_required
+def CategoryEdit(request, pk):
+    cat = get_object_or_404(Category.all_objects, pk=pk)
+    if request.method == "POST":
+        form = CategoryForm(request.POST, request.FILES, instance=cat)
+        if form.is_valid():
+            cat = form.save()
+            messages.success(request, f"Category “{cat.name}” updated.")
+            return redirect("dashboard:categories")
+    else:
+        form = CategoryForm(instance=cat)
+
+    context = base_context(request, "categories")
+    context.update({"form": form, "is_edit": True, "category": cat})
+    return render(request, "dashboard/category_form.html", context)
+
+
+@dashboard_required
+@require_POST
+def CategoryDelete(request, pk):
+    cat = get_object_or_404(Category.all_objects, pk=pk)
+    name = cat.name
+    cat.delete()                     # soft delete
+    messages.success(request, f"Category “{name}” removed.")
+    return redirect("dashboard:categories")

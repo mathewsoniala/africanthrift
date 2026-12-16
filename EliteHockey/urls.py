@@ -48,6 +48,7 @@ urlpatterns = [
     path('addresses/', views.MyAddresses, name='my_addresses'),
     path('payments/', views.MyPayments, name='my_payments'),
     path("seller/",    include("App.seller_urls")),
+
 ]
 
 # Development only: static() adds nothing when DEBUG is False

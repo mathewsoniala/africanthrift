@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
-from App.models import *
+
+from App.models import Brand, Category, Product, StoreSettings
 
 
 class AdminAuthenticationForm(AuthenticationForm):
@@ -34,8 +35,7 @@ class AdminAuthenticationForm(AuthenticationForm):
         })
 
     def confirm_login_allowed(self, user):
-        super().confirm_login_allowed(user)          # blocks inactive / soft-deleted users
-        # User.save() sets is_staff for role='admin', so is_staff is the one test.
+        super().confirm_login_allowed(user)
         if not user.is_staff:
             raise forms.ValidationError(self.error_messages["not_staff"], code="not_staff")
 
@@ -62,6 +62,7 @@ class ProductForm(forms.ModelForm):
             raise forms.ValidationError("Add at least one size, e.g. 40,41,42")
         return cleaned
 
+
 class StoreSettingsForm(forms.ModelForm):
     class Meta:
         model = StoreSettings
@@ -83,3 +84,81 @@ class StoreSettingsForm(forms.ModelForm):
         if v < 0:
             raise forms.ValidationError("Delivery fee cannot be negative.")
         return v
+
+
+class BrandForm(forms.ModelForm):
+    class Meta:
+        model = Brand
+        fields = ["name", "slug", "logo", "display_order", "is_active"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Bauer"}),
+            "slug": forms.TextInput(attrs={"placeholder": "auto-generated from name if left blank"}),
+            "display_order": forms.NumberInput(attrs={"min": 0}),
+        }
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Brand name is required.")
+
+        # Prevent duplicate brand names (case-insensitive)
+        qs = Brand.objects.filter(name__iexact=name)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(f"A brand named “{name}” already exists.")
+        return name
+
+    def clean_slug(self):
+        slug = (self.cleaned_data.get("slug") or "").strip().lower()
+        if not slug:
+            # blank is fine — the model's save() will auto-generate a unique slug
+            return ""
+
+        qs = Brand.objects.filter(slug=slug)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(
+                f"Slug “{slug}” is already used by another brand."
+            )
+        return slug
+
+
+class CategoryForm(forms.ModelForm):
+    class Meta:
+        model = Category
+        fields = ["name", "slug", "image", "is_active", "sort_order"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "e.g. Skates"}),
+            "slug": forms.TextInput(attrs={"placeholder": "auto-generated from name if left blank"}),
+            "sort_order": forms.NumberInput(attrs={"min": 0}),
+        }
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Category name is required.")
+
+        # Prevent duplicate category names (case-insensitive), include soft-deleted
+        qs = Category.all_objects.filter(name__iexact=name)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(f"A category named “{name}” already exists.")
+        return name
+
+    def clean_slug(self):
+        slug = (self.cleaned_data.get("slug") or "").strip().lower()
+        if not slug:
+            # blank is fine — the model's save() will auto-generate a unique slug
+            return ""
+
+        qs = Category.all_objects.filter(slug=slug)
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(
+                f"Slug “{slug}” is already used by another category."
+            )
+        return slug

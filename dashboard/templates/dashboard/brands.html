@@ -1,0 +1,107 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}Brands{% endblock %}
+{% block heading %}Brands{% endblock %}
+
+{% block head %}
+<style>
+  .panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; margin: 16px 16px 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+  .panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 16px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 1.25rem; font-weight: 800; }
+  .stat small { font-size: .75rem; color: var(--muted); }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .toolbar .search { display: flex; flex: 1 1 240px; min-width: 220px; border: 1.5px solid var(--accent); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .toolbar .search input { flex: 1; border: 0; background: transparent; padding: 8px 14px; font-size: .85rem; }
+  .toolbar .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .logo-cell { display: flex; align-items: center; gap: 12px; }
+  .logo-thumb { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--mint); display: grid; place-items: center; overflow: hidden; flex: none; font-weight: 800; color: var(--muted); font-size: .8rem; }
+  .logo-thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: .7rem; font-weight: 800; border: 1px solid; }
+  .badge.on { background: var(--mint); border-color: var(--mint-line); }
+  .badge.off { background: var(--line); border-color: var(--line); color: var(--muted); }
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  .icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .icon-btn.danger { color: var(--danger); }
+  .icon-btn.danger:hover { border-color: var(--danger); background: color-mix(in srgb, var(--peach) 60%, var(--panel)); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: .84rem; font-weight: 800; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  .btn:hover { filter: brightness(1.05); }
+  .empty { color: var(--muted); font-size: .85rem; padding: 18px 0; text-align: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="stats">
+  <div class="stat"><b>{{ kpi.total }}</b><small>Total brands</small></div>
+  <div class="stat"><b>{{ kpi.active }}</b><small>Active brands</small></div>
+</div>
+
+<section class="panel">
+  <div class="toolbar">
+    <form class="search" method="get">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search brands">
+      <button type="submit" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
+    </form>
+    <a class="btn" href="{% url 'dashboard:brand_add' %}">
+      <svg class="i"><use href="#i-plus"/></svg> Add brand
+    </a>
+  </div>
+
+  {% if brands %}
+  <table>
+    <thead>
+      <tr>
+        <th>Brand</th>
+        <th class="num">Order</th>
+        <th>Status</th>
+        <th class="num">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in brands %}
+      <tr>
+        <td>
+          <div class="logo-cell">
+            <span class="logo-thumb">
+              {% if b.logo %}<img src="{{ b.logo.url }}" alt="{{ b.name }}">{% else %}{{ b.name|slice:":2"|upper }}{% endif %}
+            </span>
+            <span>
+              <b>{{ b.name }}</b><br>
+              <small style="color:var(--muted)">/{{ b.slug }}/</small>
+            </span>
+          </div>
+        </td>
+        <td class="num">{{ b.display_order }}</td>
+        <td>
+          {% if b.is_active %}<span class="badge on">Active</span>
+          {% else %}<span class="badge off">Hidden</span>{% endif %}
+        </td>
+        <td class="num">
+          <div class="actions">
+            <a class="icon-btn" href="{% url 'dashboard:brand_edit' b.pk %}" title="Edit" aria-label="Edit {{ b.name }}">
+              <svg class="i"><use href="#i-wrench"/></svg>
+            </a>
+            <form method="post" action="{% url 'dashboard:brand_delete' b.pk %}"
+                  onsubmit="return confirm('Delete brand {{ b.name|escapejs }}?');" style="display:inline">
+              {% csrf_token %}
+              <button type="submit" class="icon-btn danger" title="Delete" aria-label="Delete {{ b.name }}">
+                <svg class="i"><use href="#i-trash"/></svg>
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No brands yet. Click “Add brand” to create one.</p>
+  {% endif %}
+</section>
+{% endblock %}

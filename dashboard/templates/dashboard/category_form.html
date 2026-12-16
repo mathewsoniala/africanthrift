@@ -1,0 +1,224 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}{% if is_edit %}Edit category{% else %}Add category{% endif %}{% endblock %}
+{% block heading %}{% if is_edit %}Edit category{% else %}Add category{% endif %}{% endblock %}
+
+{% block head %}
+<style>
+  .form-wrap { margin: 16px 16px 0; max-width: 640px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 3px rgb(15 42 56 / .04);
+  }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: .82rem;
+    font-weight: 800;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field input[type="text"],
+  .field input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: .9rem;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input[type="text"]:focus,
+  .field input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .field input::placeholder { color: var(--muted); opacity: .75; }
+  .field .help {
+    display: block;
+    font-size: .72rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .field .error {
+    display: block;
+    font-size: .75rem;
+    color: var(--danger);
+    margin-top: 4px;
+    font-weight: 700;
+  }
+
+  /* File input matches the reference — clearly visible in both themes */
+  .field input[type="file"] {
+    width: 100%;
+    font-size: .85rem;
+    color: var(--text);
+    padding: 8px 0;
+  }
+  .field input[type="file"]::file-selector-button {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--accent-soft);
+    color: var(--text);
+    font: inherit;
+    font-weight: 800;
+    font-size: .82rem;
+    cursor: pointer;
+    margin-right: 10px;
+    transition: background .15s, border-color .15s;
+  }
+  .field input[type="file"]::file-selector-button:hover {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+  .field input[type="file"]::-webkit-file-upload-button {
+    /* Safari / older Chrome */
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--accent-soft);
+    color: var(--text);
+    font: inherit;
+    font-weight: 800;
+    font-size: .82rem;
+    cursor: pointer;
+    margin-right: 10px;
+  }
+
+  /* Checkbox row */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: .9rem;
+    font-weight: 700;
+    color: var(--text);
+    padding: 6px 0;
+  }
+  .check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Current image preview */
+  .preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  .preview img {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--line);
+    background: var(--mint);
+  }
+  .preview small { font-size: .78rem; color: var(--muted); }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: .85rem;
+    font-weight: 800;
+    border: 1px solid;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.05); }
+  .btn-ghost { background: var(--panel); border-color: var(--line); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  @media (max-width: 720px) {
+    .form-wrap { margin: 12px 12px 0; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+  <form class="panel" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="flash error" role="alert">
+        {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">Name:</label>
+      {{ form.name }}
+      {% for e in form.name.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.slug.id_for_label }}">Slug:</label>
+      {{ form.slug }}
+      <span class="help">Leave blank to auto-generate from the name.</span>
+      {% for e in form.slug.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.image.id_for_label }}">Image:</label>
+      {{ form.image }}
+      {% for e in form.image.errors %}<span class="error">{{ e }}</span>{% endfor %}
+
+      {% if form.instance.image %}
+      <div class="preview">
+        <img src="{{ form.instance.image.url }}" alt="">
+        <small>Current image — upload a new one to replace it.</small>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <label class="check-row">
+        {{ form.is_active }} Is active
+      </label>
+    </div>
+
+    <div class="field">
+      <label for="{{ form.sort_order.id_for_label }}">Sort order:</label>
+      {{ form.sort_order }}
+      <span class="help">Lower numbers appear first.</span>
+      {% for e in form.sort_order.errors %}<span class="error">{{ e }}</span>{% endfor %}
+    </div>
+
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'dashboard:categories' %}">Cancel</a>
+      <button type="submit" class="btn btn-primary">
+        {% if is_edit %}Save changes{% else %}Add category{% endif %}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

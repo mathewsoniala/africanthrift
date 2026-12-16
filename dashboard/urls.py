@@ -57,4 +57,16 @@ urlpatterns = [
     path('sellers/<int:pk>/',          v.SellerDetail,     name='seller_detail'),
     path('sellers/<int:pk>/deactivate/', v.SellerDeactivate, name='seller_deactivate'),
     path('sellers/<int:pk>/activate/',   v.SellerActivate,   name='seller_activate'),
+
+    # Brands
+    path('brands/',                  v.Brands,       name='brands'),
+    path('brands/add/',              v.BrandAdd,     name='brand_add'),
+    path('brands/<int:pk>/edit/',    v.BrandEdit,    name='brand_edit'),
+    path('brands/<int:pk>/delete/',  v.BrandDelete,  name='brand_delete'),
+
+    # Categories
+    path('categories/',                  v.Categories,    name='categories'),
+    path('categories/add/',              v.CategoryAdd,   name='category_add'),
+    path('categories/<int:pk>/edit/',    v.CategoryEdit,  name='category_edit'),
+    path('categories/<int:pk>/delete/',  v.CategoryDelete, name='category_delete'),
 ]

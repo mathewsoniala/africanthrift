@@ -439,7 +439,13 @@ class Brand(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name)
+            base = slugify(self.name) or "brand"
+            slug = base
+            n = 2
+            while Brand.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
@@ -470,8 +476,17 @@ class Category(models.Model):
     def save(self, *args, **kwargs):
         if self._state.adding:
             self.deleted_at = None
+
+        # auto-generate slug if missing or not provided
         if not self.slug:
-            self.slug = slugify(self.name)
+            base = slugify(self.name) or "category"
+            slug = base
+            n = 2
+            while Category.all_objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
+
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
