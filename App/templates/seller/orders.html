@@ -1,0 +1,49 @@
+{% extends 'seller/base.html' %}
+{% block title %}Orders{% endblock %}
+{% block heading %}Orders{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h3 class="panel-title">Your orders</h3>
+    <span style="font-size:.78rem;color:var(--muted)">Customer details are hidden for privacy</span>
+  </div>
+
+  {% if items %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Product</th>
+          <th>Size</th>
+          <th class="num">Qty</th>
+          <th class="num">Line total</th>
+          <th>Paid</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td><b>{{ it.order.reference }}</b></td>
+          <td>{{ it.product_name }}</td>
+          <td>{{ it.size|default:"—" }}</td>
+          <td class="num">{{ it.quantity }}</td>
+          <td class="num">KSh {{ it.line_total|floatformat:0 }}</td>
+          <td>
+            {% if it.order.paid_at %}
+              {{ it.order.paid_at|date:"M j, Y" }}
+            {% else %}
+              <span class="pill hold">Unpaid</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No orders yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

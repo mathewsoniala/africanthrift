@@ -5,6 +5,8 @@
 {% block heading %}Orders{% endblock %}
 
 {% block head %}
+{# Shared .badge styles (fulfilment status + payment state) and the status dropdown #}
+<link rel="stylesheet" href="{% static 'dashboard/badges.css' %}">
 <style>
 .panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
 .panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
@@ -38,14 +40,31 @@
 .toolbar .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 8px 14px; font-size: .85rem; }
 .toolbar .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
 
-.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ---------- Filter pills: the count floats in the top-right corner ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: 10px 12px; padding-top: 10px; }   /* top padding leaves room for the badges */
 .filter-pill {
-  display: inline-flex; align-items: center; padding: 6px 12px;
+  position: relative;
+  display: inline-flex; align-items: center; padding: 7px 14px;
   border-radius: 999px; border: 1px solid var(--line);
   background: #fff; font-size: .78rem; font-weight: 800; color: var(--muted);
 }
 .filter-pill:hover { border-color: var(--accent); color: var(--text); }
 .filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.filter-pill .count {
+  position: absolute; top: -9px; right: -7px;
+  display: grid; place-items: center;
+  min-width: 20px; height: 20px; padding: 0 6px; margin: 0;
+  border-radius: 999px; opacity: 1;
+  background: var(--accent); color: #fff;
+  font-size: .68rem; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .25);
+}
+/* nothing in this group: dimmed so the busy ones stand out */
+.filter-pill .count.zero { background: var(--line); color: var(--muted); box-shadow: none; }
+/* the selected pill is already accent-coloured, so flip its badge to white */
+.filter-pill.active .count { background: #fff; color: var(--accent); }
 
 .table-wrap { margin-top: 16px; overflow-x: auto; }
 table.orders { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; min-width: 900px; }
@@ -62,24 +81,7 @@ table.orders tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 
 .customer .name { font-weight: 800; }
 .customer .meta { font-size: .72rem; color: var(--muted); }
 
-.badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: 999px;
-  font-size: .72rem; font-weight: 800; border: 1px solid; white-space: nowrap;
-}
-.badge.pending { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
-.badge.paid { background: var(--mint); border-color: var(--mint-line); }
-.badge.processing { background: var(--accent-soft); border-color: var(--accent); }
-.badge.shipped { background: var(--mint); border-color: var(--mint-line); }
-.badge.delivered { background: var(--mint); border-color: var(--mint-line); }
-.badge.cancelled { background: #eee; border-color: #ccc; color: var(--muted); }
-
-.pay-state { font-size: .7rem; font-weight: 800; color: var(--muted); margin-left: 6px; }
-.pay-state.paid { color: var(--mint-line); }
-.pay-state.failed { color: var(--danger); }
-.pay-state.waiting { color: var(--peach-line); }
-
-.actions { display: flex; gap: 6px; justify-content: flex-end; }
+.actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
 .icon-btn {
   display: grid; place-items: center; width: 32px; height: 32px;
   border-radius: 8px; border: 1px solid var(--line); background: #fff;
@@ -97,65 +99,58 @@ table.orders tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 
 {% endblock %}
 
 {% block content %}
-
 <section class="panel orders-wrap">
   <h2 class="panel-title">Orders overview</h2>
   <div class="stats">
     <a class="stat" href="?status=all">
       <span class="tile blue"><svg class="i"><use href="#i-layers"/></svg></span>
-      <span><b>{{ kpi.total }}</b><small>Total orders</small></span>
+      <span><b>{{ kpi.orders_total }}</b><small>Total orders</small></span>
     </a>
-    <a class="stat mint" href="?status=paid">
-      <span class="tile mint"><svg class="i"><use href="#i-cart"/></svg></span>
-      <span><b>{{ kpi.paid }}</b><small>Paid · to process</small></span>
-    </a>
-    <a class="stat warn" href="?status=pending">
+    <a class="stat warn" href="?status=awaiting">
       <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
-      <span><b>{{ kpi.pending }}</b><small>Awaiting payment</small></span>
+      <span><b>{{ kpi.awaiting }}</b><small>Awaiting payment</small></span>
+    </a>
+    <a class="stat mint" href="?status=to_process">
+      <span class="tile mint"><svg class="i"><use href="#i-cart"/></svg></span>
+      <span><b>{{ kpi.to_process }}</b><small>Paid · to process</small></span>
     </a>
     <a class="stat" href="?status=delivered">
       <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
       <span><b>{{ kpi.delivered }}</b><small>Delivered</small></span>
     </a>
-    <a class="stat blue" href="?status=all">
+    <div class="stat blue">
       <span class="tile blue"><svg class="i"><use href="#i-chart"/></svg></span>
-      <span><b>{{ kpi.revenue_label }}</b><small>Revenue (excl. cancelled)</small></span>
-    </a>
+      <span><b>{{ kpi.revenue_label }}</b><small>Revenue (paid, excl. cancelled)</small></span>
+    </div>
   </div>
 </section>
 
 <div class="toolbar">
   <form class="search" method="get" action="{% url 'dashboard:orders' %}" role="search">
     <input type="hidden" name="status" value="{{ status }}">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search reference, customer, phone or product" aria-label="Search orders">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search reference, customer, phone, receipt or product" aria-label="Search orders">
     <button type="submit" aria-label="Search"><svg class="i"><use href="#i-search"/></svg></button>
   </form>
-
-  <div class="filters" role="group" aria-label="Filter by status">
-    {% for key, label in statuses %}
-    <a class="filter-pill {% if status == key %}active{% endif %}"
-       href="?status={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }}</a>
+  <div class="filters" role="group" aria-label="Filter orders">
+    {% for f in filters %}
+    <a class="filter-pill {% if f.active %}active{% endif %}" href="{{ f.href }}"
+       {% if f.active %}aria-current="true"{% endif %}>{{ f.label }} <span class="count{% if not f.count %} zero{% endif %}">{{ f.count }}</span></a>
     {% endfor %}
   </div>
 </div>
 
 <section class="panel orders-wrap" aria-label="Orders">
   <div class="table-wrap">
-    {% if orders %}
+    {% if page_obj.object_list %}
     <table class="orders">
       <thead>
         <tr>
-          <th>Reference</th>
-          <th>Customer</th>
-          <th>Items</th>
-          <th>Total</th>
-          <th>Status</th>
-          <th>Placed</th>
-          <th style="text-align:right">Actions</th>
+          <th>Reference</th><th>Customer</th><th>Items</th><th>Total</th>
+          <th>Status</th><th>Placed</th><th style="text-align:right">Actions</th>
         </tr>
       </thead>
       <tbody>
-        {% for o in orders %}
+        {% for o in page_obj %}
         <tr>
           <td><span class="order-ref">{{ o.reference }}</span></td>
           <td>
@@ -165,19 +160,30 @@ table.orders tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 
             </div>
           </td>
           <td>{{ o.item_count }}</td>
-          <td>{{ o.total_label }}</td>
+          <td>KSh {{ o.total|floatformat:"0g" }}</td>
           <td>
-            <span class="badge {{ o.status }}">{{ o.status_label }}</span>
-            {% if o.payment_state != 'paid' and o.status != 'cancelled' %}
-              <span class="pay-state {{ o.payment_state }}">· {{ o.payment_state }}</span>
-            {% endif %}
+            <span class="badge {{ o.status }}">{{ o.get_status_display }}</span>
+            <span class="badge pay {{ o.payment_state }}">{{ o.get_payment_state_display }}</span>
           </td>
           <td>{{ o.created_at|date:"M j, Y · H:i" }}</td>
           <td>
             <div class="actions">
-              <a class="icon-btn" href="{% url 'dashboard:order_detail' o.pk %}" title="View" aria-label="View order {{ o.reference }}">
-                <svg class="i"><use href="#i-info"/></svg>
-              </a>
+              {% with changes=o.available_status_changes %}
+              {% if changes %}
+              <form method="post" action="{% url 'dashboard:order_set_status' o.pk %}" class="status-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <select name="status" data-autosubmit data-ref="{{ o.reference }}"
+                        aria-label="Change status of order {{ o.reference }}">
+                  <option value="" selected disabled>Change status…</option>
+                  {% for value, label in changes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+                <noscript><button type="submit" class="icon-btn">Save</button></noscript>
+              </form>
+              {% endif %}
+              {% endwith %}
+              <a class="icon-btn" href="{% url 'dashboard:order_detail' o.pk %}" title="View"
+                 aria-label="View order {{ o.reference }}"><svg class="i"><use href="#i-info"/></svg></a>
             </div>
           </td>
         </tr>
@@ -187,28 +193,35 @@ table.orders tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 
     {% else %}
     <div class="empty-state">
       <b>No orders found</b>
-      {% if q or status != "all" %}
-        Try another filter or clear your search.
-      {% else %}
-        Orders will appear here as soon as a customer checks out.
-      {% endif %}
+      {% if q or status != "all" %}Try another filter or clear your search.
+      {% else %}Orders will appear here as soon as a customer checks out.{% endif %}
     </div>
     {% endif %}
   </div>
 
-  {% if page_obj and page_obj.paginator.num_pages > 1 %}
+  {% if page_obj.paginator.num_pages > 1 %}
   <div class="pager">
     <span>Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
     <div class="pager-links">
-      {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}">‹</a>
-      {% endif %}
+      {% if page_obj.has_previous %}<a href="?{{ query_base }}&page={{ page_obj.previous_page_number }}">‹</a>{% endif %}
       <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
-      {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}">›</a>
-      {% endif %}
+      {% if page_obj.has_next %}<a href="?{{ query_base }}&page={{ page_obj.next_page_number }}">›</a>{% endif %}
     </div>
   </div>
   {% endif %}
 </section>
+
+<script>
+  // Changing the dropdown submits it; cancelling asks first because it can't be undone.
+  document.addEventListener('change', function (e) {
+    var sel = e.target.closest('select[data-autosubmit]');
+    if (!sel || !sel.value) return;
+    if (sel.value === 'cancelled' &&
+        !confirm('Cancel order ' + sel.dataset.ref + '? This cannot be undone.')) {
+      sel.selectedIndex = 0;
+      return;
+    }
+    sel.form.requestSubmit();
+  });
+</script>
 {% endblock %}

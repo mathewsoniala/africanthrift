@@ -101,7 +101,7 @@ WSGI_APPLICATION = 'EliteHockey.wsgi.application'
 
 # ---------- Database ----------
 # Set DB_NAME in .env to use PostgreSQL (pip install "psycopg[binary]").
-# Without it you get SQLite, which is for development only.
+# Without it, you get SQLite, which is for development only.
 if os.environ.get('DB_NAME'):
     DATABASES = {
         'default': {

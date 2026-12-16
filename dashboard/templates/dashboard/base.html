@@ -88,8 +88,21 @@
   .logout { margin-top: auto; padding: 24px 34px 0; }
   .logout button { display: flex; align-items: center; gap: 12px; color: #fff; font-size: .9rem; }
 
-  /* Top bar */
-  .top { display: flex; align-items: center; gap: 16px; background: var(--top); padding: 14px 20px; border-radius: 14px; margin: 12px 16px 0; }
+  /* ---------- Top bar: sticky ---------- */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--top);
+    padding: 14px 20px;
+    border-radius: 14px;
+    margin: 12px 16px 0;
+    box-shadow: 0 6px 16px -12px rgb(31 43 51 / .25);
+    backdrop-filter: saturate(140%) blur(6px);
+  }
   .top h1 { font-size: 1.35rem; font-weight: 800; margin-right: auto; }
   .icon-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
   .menu-btn { display: none; }
@@ -109,7 +122,6 @@
   .badge { position: absolute; top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .65rem; display: grid; place-items: center; }
 
   /* ---------- Dark-mode overrides for sub-pages ---------- */
-  /* These beat the per-page hardcoded #fff backgrounds in dark mode */
   :root[data-theme="dark"] .panel,
   :root[data-theme="dark"] .stat,
   :root[data-theme="dark"] .mpesa .cell,
@@ -136,77 +148,46 @@
   }
   :root[data-theme="dark"] .stat small { color: var(--muted) !important; }
 
-  /* Warning/mint/blue tinted stat cards keep their tint but use light text */
-  :root[data-theme="dark"] .stat.warn {
-    background: var(--peach) !important;
-    border-color: var(--peach-line) !important;
-  }
+  :root[data-theme="dark"] .stat.warn { background: var(--peach) !important; border-color: var(--peach-line) !important; }
   :root[data-theme="dark"] .stat.warn b,
-  :root[data-theme="dark"] .stat.warn small {
-    color: var(--text) !important;
-  }
-  :root[data-theme="dark"] .stat.mint {
-    background: color-mix(in srgb, var(--mint) 60%, var(--panel)) !important;
-    border-color: var(--mint-line) !important;
-  }
+  :root[data-theme="dark"] .stat.warn small { color: var(--text) !important; }
+  :root[data-theme="dark"] .stat.mint { background: color-mix(in srgb, var(--mint) 60%, var(--panel)) !important; border-color: var(--mint-line) !important; }
   :root[data-theme="dark"] .stat.mint b,
-  :root[data-theme="dark"] .stat.mint small {
-    color: var(--text) !important;
-  }
+  :root[data-theme="dark"] .stat.mint small { color: var(--text) !important; }
   :root[data-theme="dark"] .stat.blue,
-  :root[data-theme="dark"] .stat.revenue-stat {
-    background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)) !important;
-    border-color: var(--accent) !important;
-  }
+  :root[data-theme="dark"] .stat.revenue-stat { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)) !important; border-color: var(--accent) !important; }
   :root[data-theme="dark"] .stat.blue b,
   :root[data-theme="dark"] .stat.blue small,
   :root[data-theme="dark"] .stat.revenue-stat b,
-  :root[data-theme="dark"] .stat.revenue-stat small {
-    color: var(--text) !important;
-  }
+  :root[data-theme="dark"] .stat.revenue-stat small { color: var(--text) !important; }
 
-  /* Tiles: keep tinted backgrounds but legible icons */
   :root[data-theme="dark"] .tile.mint { background: var(--mint) !important; color: var(--text) !important; border-color: var(--mint-line) !important; }
   :root[data-theme="dark"] .tile.peach { background: var(--peach) !important; color: var(--text) !important; border-color: var(--peach-line) !important; }
   :root[data-theme="dark"] .tile.blue { background: var(--accent-soft) !important; color: var(--text) !important; border-color: var(--accent) !important; }
 
-  /* Toggles and pills: light text on dark background */
   :root[data-theme="dark"] .toggle button { color: var(--muted) !important; }
   :root[data-theme="dark"] .toggle button[aria-pressed="true"] { background: var(--accent) !important; color: #fff !important; }
 
-  /* Filter pills: active uses accent, inactive uses panel */
   :root[data-theme="dark"] .filter-pill { color: var(--muted) !important; }
   :root[data-theme="dark"] .filter-pill.active { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
 
-  /* Tables */
   :root[data-theme="dark"] table.orders,
   :root[data-theme="dark"] table.inv,
   :root[data-theme="dark"] table.intake,
   :root[data-theme="dark"] table.data,
-  :root[data-theme="dark"] table.items {
-    color: var(--text) !important;
-  }
+  :root[data-theme="dark"] table.items { color: var(--text) !important; }
   :root[data-theme="dark"] table.orders tbody tr:hover,
   :root[data-theme="dark"] table.inv tbody tr:hover,
   :root[data-theme="dark"] table.intake tbody tr:hover,
-  :root[data-theme="dark"] table.data tbody tr:hover {
-    background: color-mix(in srgb, var(--accent-soft) 25%, transparent) !important;
-  }
+  :root[data-theme="dark"] table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 25%, transparent) !important; }
 
-  /* Price tags / KSh amounts in cards */
-  :root[data-theme="dark"] .revenue-total {
-    background: var(--mint) !important;
-    border-color: var(--mint-line) !important;
-    color: var(--text) !important;
-  }
+  :root[data-theme="dark"] .revenue-total { background: var(--mint) !important; border-color: var(--mint-line) !important; color: var(--text) !important; }
 
-  /* Badges: light text on their colored background */
   :root[data-theme="dark"] .badge.on_sale { background: var(--mint) !important; color: var(--text) !important; border-color: var(--mint-line) !important; }
   :root[data-theme="dark"] .badge.reserved { background: color-mix(in srgb, var(--peach) 60%, var(--panel)) !important; color: var(--text) !important; border-color: var(--peach-line) !important; }
   :root[data-theme="dark"] .badge.sold { background: var(--accent-soft) !important; color: var(--text) !important; border-color: var(--accent) !important; }
   :root[data-theme="dark"] .badge.deleted { background: var(--line) !important; color: var(--muted) !important; border-color: var(--line) !important; }
 
-  /* Toggle section heading / labels */
   :root[data-theme="dark"] .panel-title { color: var(--text) !important; }
 
   /* Mobile */
@@ -217,7 +198,7 @@
     .app.nav-open .side, .app:has(#menu-btn[aria-expanded="true"]) .side { transform: none; visibility: visible; }
     .app.nav-open .scrim, .app:has(#menu-btn[aria-expanded="true"]) .scrim { display: block; }
     .menu-btn { display: grid; }
-    .top { flex-wrap: wrap; gap: 10px; margin: 10px; }
+    .top { position: sticky; top: 0; margin: 10px; z-index: 15; flex-wrap: wrap; gap: 10px; }
     .top h1 { font-size: 1.1rem; }
     .search { order: 1; width: 100%; }
   }
@@ -226,7 +207,7 @@
 </head>
 
 <body>
-<!-- sprite + app markup unchanged -->
+<!-- Icon sprite -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-trash" viewBox="0 0 24 24">
@@ -236,6 +217,14 @@
       <path d="M10 11v6"/>
       <path d="M14 11v6"/>
     </symbol>
+
+    <!-- NEW: cash / payout icon -->
+    <symbol id="i-cash" viewBox="0 0 24 24">
+      <rect width="20" height="12" x="2" y="6" rx="2"/>
+      <circle cx="12" cy="12" r="2"/>
+      <path d="M6 12h.01M18 12h.01"/>
+    </symbol>
+
     <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
     <symbol id="i-box" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>

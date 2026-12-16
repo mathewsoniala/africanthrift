@@ -50,4 +50,11 @@ urlpatterns = [
          name='password_change_done'),
 
     path('settings/release-holds/', v.SettingsReleaseHolds, name='settings_release_holds'),
+    path('payouts/',                    v.Payouts,         name='payouts'),
+    path('payouts/<int:pk>/paid/',      v.PayoutMarkPaid,  name='payout_mark_paid'),
+    path('sellers/',                    v.Sellers,         name='sellers'),
+    path('sellers/<int:pk>/approve/',   v.SellerApprove,   name='seller_approve'),
+    path('sellers/<int:pk>/',          v.SellerDetail,     name='seller_detail'),
+    path('sellers/<int:pk>/deactivate/', v.SellerDeactivate, name='seller_deactivate'),
+    path('sellers/<int:pk>/activate/',   v.SellerActivate,   name='seller_activate'),
 ]

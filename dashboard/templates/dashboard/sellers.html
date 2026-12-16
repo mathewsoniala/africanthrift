@@ -1,0 +1,267 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Sellers{% endblock %}
+{% block heading %}Sellers{% endblock %}
+
+{% block head %}
+<style>
+  .panel {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin: 16px 16px 0;
+    box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+  }
+  .panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 12px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin: 16px 16px 0;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat b { display: block; font-size: 1.25rem; font-weight: 800; }
+  .stat small { font-size: .75rem; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  th {
+    text-align: left;
+    font-size: .72rem;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  td.empty { color: var(--muted); font-size: .85rem; padding: 14px 0; text-align: center; }
+
+  .btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    border: 1px solid var(--accent);
+    font-size: .78rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.05); }
+
+  .badge {
+    display: inline-flex;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    border: 1px solid;
+  }
+  .badge.on  { background: var(--mint); border-color: var(--mint-line); color: var(--text); }
+  .badge.off { background: var(--line); border-color: var(--line); color: var(--muted); }
+
+  .empty { color: var(--muted); font-size: .85rem; padding: 10px 0; }
+
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .btn-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-icon:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .btn-icon.danger { color: var(--danger); }
+  .btn-icon.danger:hover {
+    border-color: var(--danger);
+    background: color-mix(in srgb, var(--peach) 60%, var(--panel));
+  }
+
+  /* One-shot credentials card */
+  .welcome {
+    border: 2px solid var(--mint-line);
+    background: color-mix(in srgb, var(--mint) 35%, var(--panel));
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin: 16px 16px 0;
+    box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+  }
+  .welcome h3 { font-size: 1rem; font-weight: 800; margin-bottom: 6px; }
+  .welcome p  { font-size: .84rem; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
+  .welcome table { width: auto; }
+  .welcome td { padding: 4px 12px 4px 0; border: 0; font-size: .88rem; }
+  .welcome code {
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: .85rem;
+    font-weight: 700;
+    word-break: break-all;
+  }
+  .welcome small { color: var(--muted); font-size: .76rem; }
+
+  @media (max-width: 760px) {
+    .stats { margin: 12px 12px 0; }
+    .panel { margin: 12px 12px 0; }
+    .welcome { margin: 12px 12px 0; }
+    table { font-size: .78rem; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ============================================================= #}
+{# One-shot credentials card — shown after approving a seller   #}
+{# ============================================================= #}
+{% if welcome %}
+<section class="welcome" role="status" aria-live="polite">
+  <h3>Seller approved — share these credentials</h3>
+  <p>
+    Copy the details below and send them to the seller. They can change the
+    password once they sign in at <strong>{% url 'seller:signin' %}</strong>.
+  </p>
+  <table>
+    <tr><td><b>Business</b></td><td>{{ welcome.business }}</td></tr>
+    <tr><td><b>Sign in URL</b></td><td><code>{{ request.scheme }}://{{ request.get_host }}{% url 'seller:signin' %}</code></td></tr>
+    <tr><td><b>Email / username</b></td><td><code>{{ welcome.email }}</code></td></tr>
+    <tr><td><b>Password</b></td><td><code>{{ welcome.password }}</code></td></tr>
+  </table>
+  <p style="margin-top:8px">
+    <small>This card disappears on the next page load — copy the password now.</small>
+  </p>
+</section>
+{% endif %}
+
+{# ============================================================= #}
+{# KPIs                                                          #}
+{# ============================================================= #}
+<div class="stats">
+  <div class="stat"><b>{{ kpi.applications }}</b><small>Pending applications</small></div>
+  <div class="stat"><b>{{ kpi.active }}</b><small>Active sellers</small></div>
+  <div class="stat"><b>KSh {{ kpi.owed|default:0|floatformat:0 }}</b><small>Owed to sellers</small></div>
+</div>
+
+{# ============================================================= #}
+{# Pending applications                                          #}
+{# ============================================================= #}
+<section class="panel" aria-labelledby="apps-h">
+  <h3 id="apps-h" class="panel-title">Applications</h3>
+  {% if applications %}
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Business</th>
+        <th>Email</th>
+        <th>Submitted</th>
+        <th style="text-align:right">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in applications %}
+      <tr>
+        <td>{{ a.name|default:"—" }}</td>
+        <td>{{ a.business|default:"—" }}</td>
+        <td>{{ a.email|default:"—" }}</td>
+        <td>{{ a.created_at|date:"M j, Y"|default:"—" }}</td>
+        <td style="text-align:right">
+          <form method="post" action="{% url 'dashboard:seller_approve' a.pk %}"
+                onsubmit="return confirm('Approve {{ a.business|escapejs }}? This creates their seller account.');">
+            {% csrf_token %}
+            <button type="submit" class="btn">Approve</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No pending applications.</p>
+  {% endif %}
+</section>
+
+{# ============================================================= #}
+{# Active + inactive sellers                                     #}
+{# ============================================================= #}
+<section class="panel" aria-labelledby="sellers-h">
+  <h3 id="sellers-h" class="panel-title">Sellers</h3>
+  {% if sellers %}
+  <table>
+    <thead>
+      <tr>
+        <th>Business</th>
+        <th>Owner</th>
+        <th>Email</th>
+        <th>Products</th>
+        <th>Approved</th>
+        <th>Status</th>
+        <th style="text-align:right">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sellers %}
+      <tr>
+        <td><b>{{ s.business }}</b></td>
+        <td>{{ s.user.get_full_name|default:s.user.username }}</td>
+        <td>{{ s.user.email }}</td>
+        <td>{{ s.products.count }}</td>
+        <td>{{ s.approved_at|date:"M j, Y"|default:"—" }}</td>
+        <td>
+          {% if s.is_active %}
+            <span class="badge on">Active</span>
+          {% else %}
+            <span class="badge off">Inactive</span>
+          {% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            <a class="btn-icon" href="{% url 'dashboard:seller_detail' s.pk %}"
+               title="View" aria-label="View {{ s.business }}">
+              <svg class="i"><use href="#i-info"/></svg>
+            </a>
+            {% if s.is_active %}
+            <form method="post" action="{% url 'dashboard:seller_deactivate' s.pk %}"
+                  onsubmit="return confirm('Deactivate {{ s.business|escapejs }}? They will no longer be able to sign in to /seller/.');">
+              {% csrf_token %}
+              <button type="submit" class="btn-icon danger"
+                      title="Deactivate" aria-label="Deactivate {{ s.business }}">
+                <svg class="i"><use href="#i-power"/></svg>
+              </button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'dashboard:seller_activate' s.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-icon"
+                      title="Reactivate" aria-label="Reactivate {{ s.business }}">
+                <svg class="i"><use href="#i-trend"/></svg>
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No sellers yet. Approve an application above to get started.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

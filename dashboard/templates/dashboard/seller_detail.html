@@ -1,0 +1,161 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+{% block title %}{{ seller.business }}{% endblock %}
+{% block heading %}{{ seller.business }}{% endblock %}
+
+{% block head %}
+<style>
+.detail-wrap { margin: 16px 16px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.stat b { display: block; font-size: 1.25rem; font-weight: 800; }
+.stat small { font-size: .75rem; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; font-size: .85rem; }
+.kv dt { color: var(--muted); font-weight: 700; }
+.kv dd { font-weight: 700; word-break: break-word; margin: 0; }
+.badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: .7rem; font-weight: 800; border: 1px solid; }
+.badge.on { background: var(--mint); border-color: var(--mint-line); }
+.badge.off { background: #eee; border-color: #ccc; color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid; font-weight: 800; font-size: .82rem; cursor: pointer; }
+.btn-danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+.btn-danger:hover { background: color-mix(in srgb, var(--peach) 60%, #fff); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-ghost { background: #fff; color: var(--text); border-color: var(--line); }
+.actions { display: flex; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.back-link { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 800; color: var(--muted); margin: 12px 16px 0; }
+.back-link:hover { color: var(--text); }
+.empty { color: var(--muted); font-size: .85rem; padding: 8px 0; }
+@media (max-width: 1000px) { .detail-wrap { grid-template-columns: minmax(0, 1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'dashboard:sellers' %}">← Back to sellers</a>
+
+<div style="margin: 16px 16px 0">
+  <div class="stats">
+    <div class="stat"><b>KSh {{ fin.gross|floatformat:0 }}</b><small>Gross sales</small></div>
+    <div class="stat"><b>KSh {{ fin.commission|floatformat:0 }}</b><small>Platform commission</small></div>
+    <div class="stat"><b>KSh {{ fin.earnings|floatformat:0 }}</b><small>Seller earnings</small></div>
+    <div class="stat"><b>KSh {{ fin.paid_out|floatformat:0 }}</b><small>Paid out</small></div>
+    <div class="stat"><b>KSh {{ fin.balance|floatformat:0 }}</b><small>Balance owed</small></div>
+  </div>
+</div>
+
+<div class="detail-wrap">
+  <section class="panel" aria-label="Seller info">
+    <h2 class="panel-title">Profile</h2>
+    <dl class="kv">
+      <dt>Business</dt><dd>{{ seller.business }}</dd>
+      <dt>Owner</dt><dd>{{ seller.user.get_full_name|default:seller.user.username }}</dd>
+      <dt>Email</dt><dd>{{ seller.user.email }}</dd>
+      <dt>Phone</dt><dd>{{ seller.phone|default:"—" }}</dd>
+      <dt>M-Pesa</dt><dd>{{ seller.mpesa_number|default:"—" }}</dd>
+      <dt>Status</dt>
+      <dd>
+        {% if seller.is_active %}
+          <span class="badge on">Active</span>
+        {% else %}
+          <span class="badge off">Inactive</span>
+        {% endif %}
+      </dd>
+      <dt>Approved</dt>
+      <dd>{% if seller.approved_at %}{{ seller.approved_at|date:"M j, Y · H:i" }}{% else %}—{% endif %}</dd>
+    </dl>
+
+    <div class="actions">
+      {% if seller.is_active %}
+      <form method="post" action="{% url 'dashboard:seller_deactivate' seller.pk %}"
+            onsubmit="return confirm('Deactivate {{ seller.business|escapejs }}? They will not be able to sign in to /seller/.');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">
+          <svg class="i"><use href="#i-power"/></svg> Deactivate seller
+        </button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'dashboard:seller_activate' seller.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">
+          <svg class="i"><use href="#i-trend"/></svg> Reactivate seller
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Payout history">
+    <h2 class="panel-title">Payouts ({{ payouts|length }})</h2>
+    {% if payouts %}
+    <table>
+      <thead><tr><th>Date</th><th>Amount</th><th>Status</th><th>Receipt</th></tr></thead>
+      <tbody>
+        {% for p in payouts %}
+        <tr>
+          <td>{{ p.created_at|date:"M j, Y" }}</td>
+          <td>KSh {{ p.amount|floatformat:0 }}</td>
+          <td>{{ p.get_status_display }}</td>
+          <td>{{ p.reference|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No payouts yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-label="Products">
+    <h2 class="panel-title">Products ({{ products|length }})</h2>
+    {% if products %}
+    <table>
+      <thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Added</th></tr></thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>{{ p.name }}</td>
+          <td>KSh {{ p.price|floatformat:0 }}</td>
+          <td>
+            {% if p.sold_at %}Sold
+            {% elif p.deleted_at %}Removed
+            {% elif p.is_on_hold %}On hold
+            {% else %}On sale{% endif %}
+          </td>
+          <td>{{ p.created_at|date:"M j, Y" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No products listed by this seller.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-label="Recent order items">
+    <h2 class="panel-title">Recent sales ({{ recent_items|length }})</h2>
+    {% if recent_items %}
+    <table>
+      <thead><tr><th>Order</th><th>Product</th><th>Qty</th><th>Line total</th><th>Paid</th></tr></thead>
+      <tbody>
+        {% for it in recent_items %}
+        <tr>
+          <td>{{ it.order.reference }}</td>
+          <td>{{ it.product_name }}</td>
+          <td>{{ it.quantity }}</td>
+          <td>KSh {{ it.line_total|floatformat:0 }}</td>
+          <td>{% if it.order.paid_at %}{{ it.order.paid_at|date:"M j, Y" }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No sales yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Seller{% endblock %} · {{ store_name }}</title>
+  <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#f3f8fb; --text:#0f2a38; --muted:#5d7686; --line:#d6e2ea;
+      --teal:#2dd4bf; --teal-dark:#14b8a1; --panel:#ffffff;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Nunito", system-ui, sans-serif; font-weight: 600; background: var(--bg); color: var(--text); line-height: 1.45; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    .shell { display: grid; grid-template-columns: 1.15fr 1fr; min-height: 100vh; }
+    .brand {
+      position: relative; overflow: hidden; padding: 48px 56px; color: #fff;
+      background: radial-gradient(circle at 20% 20%, rgba(255,255,255,.14), transparent 40%),
+                  radial-gradient(circle at 80% 80%, rgba(255,255,255,.10), transparent 45%),
+                  linear-gradient(135deg, #2e5a70 0%, #1c3d50 60%, #0f2a38 100%);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .brand::before {
+      content: ""; position: absolute; inset: -30% -30% auto auto;
+      width: 560px; height: 560px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(45,212,191,.28), transparent 60%);
+      filter: blur(20px); pointer-events: none;
+    }
+    .brand-top, .brand-hero, .brand-foot { position: relative; z-index: 1; }
+    .brand-logo { display: inline-flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 800; }
+    .brand-logo .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px rgba(45,212,191,.18); }
+    .brand-hero { margin-top: 40px; }
+    .brand-hero h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.15; font-weight: 800; margin-bottom: 14px; max-width: 460px; }
+    .brand-hero p { color: rgba(255,255,255,.78); font-size: 1rem; line-height: 1.55; max-width: 440px; }
+    .brand-hero .accent { color: var(--teal); }
+    .brand-features { list-style: none; display: grid; gap: 12px; margin-top: 36px; max-width: 420px; }
+    .brand-features li { display: flex; align-items: flex-start; gap: 12px; font-size: .9rem; color: rgba(255,255,255,.88); }
+    .brand-features .tick { flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgba(45,212,191,.18); border: 1px solid rgba(45,212,191,.55); display: grid; place-items: center; color: var(--teal); font-size: .75rem; font-weight: 800; }
+    .brand-foot { font-size: .78rem; color: rgba(255,255,255,.6); }
+
+    .form-side { display: grid; place-items: center; padding: 40px 24px; }
+    .card {
+      width: 100%; max-width: 440px; background: var(--panel);
+      border-radius: 20px; padding: 36px 34px 28px;
+      border: 1px solid #e2ecf2;
+      box-shadow: 0 24px 60px -30px rgba(15,42,56,.35);
+      animation: slideUp .45s ease both;
+    }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .eyebrow { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--teal); margin-bottom: 8px; }
+    .card h1 { font-size: 1.5rem; font-weight: 800; margin-bottom: 6px; letter-spacing: -.01em; }
+    .card .sub { font-size: .88rem; color: var(--muted); margin-bottom: 22px; line-height: 1.55; }
+    .auth-error { background: #fdf0ee; border: 1px solid #f3c9c2; color: #a03123; padding: 10px 12px; border-radius: 12px; font-size: .84rem; margin-bottom: 16px; display: grid; gap: 4px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: .78rem; font-weight: 800; color: #3b5a6a; margin-bottom: 6px; }
+    .field input[type="text"], .field input[type="email"], .field input[type="password"] {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1.5px solid var(--line); background: #fafdfe;
+      font: inherit; font-size: .92rem; color: var(--text);
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .field input:hover { background: #fff; }
+    .field input:focus { outline: none; border-color: var(--teal); background: #fff; box-shadow: 0 0 0 4px rgba(45,212,191,.18); }
+    .field .err { color: #b3261e; font-size: .75rem; font-weight: 700; margin-top: 4px; display: block; }
+    .field .help { font-size: .72rem; color: var(--muted); margin-top: 4px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 18px; }
+    .row-between .link { font-size: .8rem; font-weight: 800; color: #0f766e; }
+    .row-between .link:hover { text-decoration: underline; }
+    .checkbox { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); cursor: pointer; user-select: none; }
+    .checkbox input { width: 16px; height: 16px; accent-color: var(--teal); cursor: pointer; }
+    .btn-signin {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 18px; border-radius: 12px;
+      border: 1px solid #1a9e8b;
+      background: linear-gradient(180deg, var(--teal) 0%, var(--teal-dark) 100%);
+      color: #06281d; font: inherit; font-weight: 800; font-size: .95rem;
+      cursor: pointer; box-shadow: 0 10px 24px -12px rgba(20,184,161,.7);
+      transition: transform .15s, filter .15s;
+    }
+    .btn-signin:hover { transform: translateY(-1px); filter: brightness(1.03); }
+    .btn-signin:focus-visible { outline: 3px solid rgba(45,212,191,.35); outline-offset: 2px; }
+    .foot { margin-top: 18px; padding-top: 16px; border-top: 1px solid #eaf2f7; text-align: center; font-size: .82rem; color: var(--muted); line-height: 1.7; }
+    .foot a { color: #0f766e; font-weight: 800; }
+    .foot a:hover { text-decoration: underline; }
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; }
+      .brand { padding: 28px 24px; min-height: 220px; }
+      .brand-hero { margin-top: 20px; }
+      .brand-hero h2 { font-size: 1.5rem; }
+      .brand-features { display: none; }
+    }
+    @media (max-width: 520px) {
+      .card { padding: 26px 20px; border-radius: 16px; }
+      .form-side { padding: 20px 12px; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside class="brand" aria-hidden="true">
+    <div class="brand-top">
+      <span class="brand-logo"><span class="dot"></span>{{ store_name }} · Seller</span>
+    </div>
+    <div class="brand-hero">
+      <h2>Run your store.<br>Track your <span class="accent">earnings</span>.</h2>
+      <p>Sign in to manage your products, see your orders and request payouts — everything on one calm dashboard built for sellers.</p>
+      <ul class="brand-features">
+        <li><span class="tick">✓</span> Add and edit your own products</li>
+        <li><span class="tick">✓</span> See every sale as it happens</li>
+        <li><span class="tick">✓</span> Request M-Pesa payouts in one tap</li>
+      </ul>
+    </div>
+    <div class="brand-foot">© {% now "Y" %} {{ store_name }}. Sellers only.</div>
+  </aside>
+  <main class="form-side">
+    <div class="card">
+      {% block auth_content %}{% endblock %}
+    </div>
+  </main>
+</div>
+</body>
+</html>

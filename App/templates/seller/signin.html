@@ -1,0 +1,47 @@
+{% extends 'seller/auth_base.html' %}
+{% block title %}Seller sign in{% endblock %}
+{% block auth_content %}
+
+  <div class="eyebrow">Seller portal</div>
+  <h1>Welcome back</h1>
+  <p class="sub">Sign in to continue to your seller dashboard.</p>
+
+  {% if form.non_field_errors %}
+    <div class="auth-error" role="alert">
+      {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+
+    <div class="field">
+      <label for="id_username">Email or username</label>
+      <input id="id_username" type="text" name="username"
+             value="{{ form.data.username|default:'' }}"
+             autocomplete="username" autofocus required>
+    </div>
+
+    <div class="field">
+      <label for="id_password">Password</label>
+      <input id="id_password" type="password" name="password"
+             autocomplete="current-password" required>
+    </div>
+
+    <div class="row-between">
+      <label class="checkbox">
+        <input type="checkbox" name="remember"> Keep me signed in
+      </label>
+      <a class="link" href="{% url 'seller:password_reset' %}">Forgot password?</a>
+    </div>
+
+    <button type="submit" class="btn-signin">Sign in to dashboard <span aria-hidden="true">→</span></button>
+  </form>
+
+  <p class="foot">
+    Not a seller yet? <a href="{% url 'about' %}#seller">Apply to sell</a> — the admin will approve you.
+    <br><a href="{% url 'home' %}">← Back to {{ store_name }}</a>
+  </p>
+
+{% endblock %}

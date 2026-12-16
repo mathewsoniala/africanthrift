@@ -1,0 +1,118 @@
+{% extends 'seller/base.html' %}
+{% block title %}Products{% endblock %}
+{% block heading %}Products{% endblock %}
+
+{% block head %}
+<style>
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-pill { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: .78rem; font-weight: 800; color: var(--muted); }
+  .filter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .prod-cell { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+  .prod-thumb { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--mint); overflow: hidden; flex: none; display: grid; place-items: center; font-weight: 800; font-size: .8rem; color: var(--muted); }
+  .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .prod-name { font-weight: 800; }
+  .prod-meta { font-size: .72rem; color: var(--muted); }
+  .sizes { display: flex; flex-wrap: wrap; gap: 4px; }
+  .size-chip { font-size: .68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent); }
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+  <div class="toolbar">
+    <div class="filters">
+      <a class="filter-pill {% if not status or status == 'all' %}active{% endif %}" href="?status=all">All</a>
+      <a class="filter-pill {% if status == 'on_sale' %}active{% endif %}" href="?status=on_sale">On sale</a>
+      <a class="filter-pill {% if status == 'hold' %}active{% endif %}" href="?status=hold">On hold</a>
+      <a class="filter-pill {% if status == 'sold' %}active{% endif %}" href="?status=sold">Sold</a>
+      <a class="filter-pill {% if status == 'deleted' %}active{% endif %}" href="?status=deleted">Removed</a>
+    </div>
+    <a class="btn" href="{% url 'seller:product_add' %}">
+      <svg class="i"><use href="#i-plus"/></svg> Add product
+    </a>
+  </div>
+
+  {% if products %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Sizes</th>
+          <th class="num">Price</th>
+          <th>Status</th>
+          <th>Added</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>
+            <div class="prod-cell">
+              <span class="prod-thumb">
+                {% if p.image %}<img src="{{ p.image.url }}" alt="">{% else %}{{ p.name|slice:":2"|upper }}{% endif %}
+              </span>
+              <span>
+                <div class="prod-name">{{ p.name }}</div>
+                <div class="prod-meta">{{ p.brand|default:"—" }} · {{ p.category|default:"—" }}</div>
+              </span>
+            </div>
+          </td>
+          <td>
+            <div class="sizes">
+              {% for s in p.size_list %}<span class="size-chip">{{ s }}</span>{% empty %}—{% endfor %}
+            </div>
+          </td>
+          <td class="num">KSh {{ p.price|floatformat:0 }}</td>
+          <td>
+            {% if p.sold_at %}
+              <span class="pill sold">Sold</span>
+            {% elif p.deleted_at %}
+              <span class="pill deleted">Removed</span>
+            {% elif p.is_on_hold %}
+              <span class="pill hold">On hold</span>
+            {% else %}
+              <span class="pill on_sale">On sale</span>
+            {% endif %}
+          </td>
+          <td>{{ p.created_at|date:"M j, Y" }}</td>
+          <td class="num">
+            <div class="actions">
+              {% if not p.sold_at %}
+                <a class="icon-btn" href="{% url 'seller:product_edit' p.pk %}" title="Edit" aria-label="Edit {{ p.name }}">
+                  <svg class="i"><use href="#i-wrench"/></svg>
+                </a>
+              {% endif %}
+              {% if p.deleted_at and not p.sold_at %}
+                <form method="post" action="{% url 'seller:product_restore' p.pk %}" style="display:inline">
+                  {% csrf_token %}
+                  <button type="submit" class="icon-btn" title="Restore" aria-label="Restore {{ p.name }}">
+                    <svg class="i"><use href="#i-trend"/></svg>
+                  </button>
+                </form>
+              {% elif not p.sold_at %}
+                <form method="post" action="{% url 'seller:product_delete' p.pk %}" style="display:inline"
+                      onsubmit="return confirm('Remove {{ p.name|escapejs }} from the shop?');">
+                  {% csrf_token %}
+                  <button type="submit" class="icon-btn danger" title="Remove" aria-label="Remove {{ p.name }}">
+                    <svg class="i"><use href="#i-trash"/></svg>
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No products yet. Click “Add product” to list your first pair.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

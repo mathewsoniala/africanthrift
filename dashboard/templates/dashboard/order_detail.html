@@ -5,6 +5,8 @@
 {% block heading %}Order {{ order.reference }}{% endblock %}
 
 {% block head %}
+{# Shared .badge styles (fulfilment status + payment state) #}
+<link rel="stylesheet" href="{% static 'dashboard/badges.css' %}">
 <style>
 .detail-wrap { margin: 16px 16px 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; }
 .panel { background: var(--panel); border-radius: 14px; padding: 18px 20px; min-width: 0; box-shadow: 0 1px 3px rgb(31 43 51 / .04); }
@@ -22,26 +24,25 @@ table.items tbody td.num { text-align: right; font-weight: 700; }
 .prod-meta { font-size: .72rem; color: var(--muted); }
 .prod-name { font-weight: 800; }
 
-.badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; border: 1px solid; }
-.badge.pending { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
-.badge.paid { background: var(--mint); border-color: var(--mint-line); }
-.badge.processing { background: var(--accent-soft); border-color: var(--accent); }
-.badge.shipped { background: var(--mint); border-color: var(--mint-line); }
-.badge.delivered { background: var(--mint); border-color: var(--mint-line); }
-.badge.cancelled { background: #eee; border-color: #ccc; color: var(--muted); }
-
 .kv { display: grid; grid-template-columns: 120px 1fr; gap: 8px 10px; font-size: .85rem; }
 .kv dt { color: var(--muted); font-weight: 700; }
 .kv dd { font-weight: 700; }
+.kv dd small { display: block; margin-top: 4px; font-weight: 600; color: var(--muted); }
 
 .totals { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .85rem; }
 .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
 .totals .grand { font-weight: 800; font-size: 1rem; padding-top: 8px; border-top: 1px solid var(--line); }
 
+.notice {
+  margin-bottom: 14px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--peach-line); background: color-mix(in srgb, var(--peach) 55%, #fff);
+  font-size: .82rem; font-weight: 700;
+}
+
 .status-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .status-form label { display: block; font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: 6px; }
 .status-form select {
-  width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+  width: 100%; max-width: none; padding: 10px 12px; border: 1px solid var(--line);
   border-radius: 10px; background: #fff; font: inherit; font-size: .88rem;
 }
 .btn {
@@ -54,6 +55,7 @@ table.items tbody td.num { text-align: right; font-weight: 700; }
 .btn-primary:hover { filter: brightness(1.05); }
 
 .empty-state { text-align: center; padding: 24px 8px; color: var(--muted); font-size: .85rem; }
+.status-form .empty-state { padding: 0; text-align: left; }
 
 .back-link { display: inline-flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 800; color: var(--muted); margin: 12px 16px 0; }
 .back-link:hover { color: var(--text); }
@@ -96,8 +98,8 @@ table.items tbody td.num { text-align: right; font-weight: 700; }
           </td>
           <td>{{ it.size|default:"—" }}</td>
           <td class="num">{{ it.quantity }}</td>
-          <td class="num">KSh {{ it.unit_price|floatformat:0 }}</td>
-          <td class="num">KSh {{ it.line_total|floatformat:0 }}</td>
+          <td class="num">KSh {{ it.unit_price|floatformat:"0g" }}</td>
+          <td class="num">KSh {{ it.line_total|floatformat:"0g" }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="empty-state">No items attached to this order.</td></tr>
@@ -106,21 +108,30 @@ table.items tbody td.num { text-align: right; font-weight: 700; }
     </table>
 
     <div class="totals">
-      <div><span>Subtotal</span><span>KSh {{ order.subtotal|floatformat:0 }}</span></div>
-      <div><span>Delivery</span><span>KSh {{ order.delivery_fee|floatformat:0 }}</span></div>
-      <div class="grand"><span>Total</span><span>KSh {{ order.total|floatformat:0 }}</span></div>
+      <div><span>Subtotal</span><span>KSh {{ order.subtotal|floatformat:"0g" }}</span></div>
+      <div><span>Delivery</span><span>KSh {{ order.delivery_fee|floatformat:"0g" }}</span></div>
+      <div class="grand"><span>Total</span><span>KSh {{ order.total|floatformat:"0g" }}</span></div>
     </div>
   </section>
 
   <aside class="panel" aria-label="Order info">
     <h2 class="panel-title">Details</h2>
+
+    {% if order.status == 'cancelled' and order.is_paid %}
+    <p class="notice" role="note">
+      This order was paid before it was cancelled. Refund the customer, then restore the
+      products in the admin.
+    </p>
+    {% endif %}
+
     <dl class="kv">
       <dt>Status</dt>
       <dd><span class="badge {{ order.status }}">{{ order.get_status_display }}</span></dd>
       <dt>Payment</dt>
       <dd>
-        {{ order.get_payment_method_display }}
-        {% if order.mpesa_receipt %}· {{ order.mpesa_receipt }}{% endif %}
+        <span class="badge pay {{ order.payment_state }}">{{ order.get_payment_state_display }}</span>
+        {{ order.get_payment_method_display }}{% if order.mpesa_receipt %} · {{ order.mpesa_receipt }}{% endif %}
+        {% if order.payment_result_desc and not order.is_paid %}<small>{{ order.payment_result_desc }}</small>{% endif %}
       </dd>
       <dt>Customer</dt>
       <dd>{{ order.full_name }}</dd>
@@ -140,16 +151,40 @@ table.items tbody td.num { text-align: right; font-weight: 700; }
       <dd>{% if order.paid_at %}{{ order.paid_at|date:"M j, Y · H:i" }}{% else %}—{% endif %}</dd>
     </dl>
 
-    <form class="status-form" method="post" action="{% url 'dashboard:order_set_status' order.pk %}">
-      {% csrf_token %}
-      <label for="status-select">Update status</label>
-      <select id="status-select" name="status">
-        {% for value, label in statuses %}
-        <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn-primary">Save status</button>
-    </form>
+    <div class="status-form">
+      {% if status_changes %}
+      <form method="post" action="{% url 'dashboard:order_set_status' order.pk %}" id="status-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label for="status-select">Update status</label>
+        <select id="status-select" name="status" required>
+          <option value="" disabled selected>Choose…</option>
+          {% for value, label in status_changes %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Save status</button>
+      </form>
+      {% elif order.status == 'pending' %}
+      <p class="empty-state">Processing becomes available once payment is received.</p>
+      {% else %}
+      <p class="empty-state">This order is {{ order.get_status_display|lower }}, so its status can't be changed.</p>
+      {% endif %}
+    </div>
   </aside>
 </div>
+
+<script>
+  // Cancelling can't be undone, so ask first.
+  (function () {
+    var form = document.getElementById('status-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+      if (form.elements.status.value === 'cancelled' &&
+          !confirm('Cancel this order? This cannot be undone.')) {
+        e.preventDefault();
+      }
+    });
+  })();
+</script>
 {% endblock %}

@@ -405,7 +405,6 @@ def _send_stk_push(order):
 
 
 @login_required
-@login_required
 def Checkout(request):
     u = request.user
     store = get_store_settings()              # ← live value from Settings page
@@ -435,8 +434,9 @@ def Checkout(request):
                     OrderItem(order=order, product=l['product'],
                               product_name=l['product'].name,
                               unit_price=l['product'].price,
-                              size=l['size'], quantity=l['qty'])
-                    for l in lines
+                              size=l['size'], quantity=l['qty'],
+                              seller = l['product'].seller)
+                for l in lines
                 ])
 
             error = _send_stk_push(order)

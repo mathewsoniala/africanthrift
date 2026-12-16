@@ -1,0 +1,72 @@
+{% extends 'seller/base.html' %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Overview{% endblock %}
+
+{% block content %}
+
+<div class="stats">
+  <div class="stat"><b>{{ kpi.gross_label }}</b><small>Gross sales</small></div>
+  <div class="stat mint"><b>{{ kpi.earnings_label }}</b><small>Your earnings</small></div>
+  <div class="stat peach"><b>{{ kpi.balance_label }}</b><small>Available balance</small></div>
+  <div class="stat"><b>{{ kpi.orders }}</b><small>Paid orders</small></div>
+  <div class="stat"><b>{{ kpi.products }}</b><small>Live products</small></div>
+  <div class="stat"><b>{{ kpi.on_hold }}</b><small>On hold now</small></div>
+</div>
+
+<div class="quick">
+  <a href="{% url 'seller:product_add' %}">
+    <span class="icon-tile"><svg class="i"><use href="#i-plus"/></svg></span>
+    Add a product
+  </a>
+  <a href="{% url 'seller:products' %}">
+    <span class="icon-tile"><svg class="i"><use href="#i-box"/></svg></span>
+    Manage products
+  </a>
+  <a href="{% url 'seller:orders' %}">
+    <span class="icon-tile"><svg class="i"><use href="#i-layers"/></svg></span>
+    View orders
+  </a>
+  <a href="{% url 'seller:earnings' %}">
+    <span class="icon-tile"><svg class="i"><use href="#i-cash"/></svg></span>
+    Request payout
+  </a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h3 class="panel-title">Recent sales</h3>
+    <a href="{% url 'seller:orders' %}" style="font-size:.78rem;font-weight:800;color:var(--accent)">View all →</a>
+  </div>
+  {% if recent_items %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Product</th>
+          <th>Size</th>
+          <th class="num">Qty</th>
+          <th class="num">Unit</th>
+          <th class="num">Line total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in recent_items %}
+        <tr>
+          <td><b>{{ it.order.reference }}</b></td>
+          <td>{{ it.product_name }}</td>
+          <td>{{ it.size|default:"—" }}</td>
+          <td class="num">{{ it.quantity }}</td>
+          <td class="num">KSh {{ it.unit_price|floatformat:0 }}</td>
+          <td class="num"><b>KSh {{ it.line_total|floatformat:0 }}</b></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No sales yet. Once a customer buys one of your products, it'll show up here.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

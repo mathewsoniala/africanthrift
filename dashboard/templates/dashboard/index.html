@@ -2,284 +2,515 @@
 {% load static %}
 
 {% block title %}Dashboard{% endblock %}
+{% block heading %}Overview{% endblock %}
 
 {% block head %}
 <style>
-/* Panels */
-.panel {
-  background: var(--panel);
-  border-radius: 14px;
-  padding: 18px 20px;
-  min-width: 0;
-  box-shadow: 0 1px 3px rgb(31 43 51 / .04);
-}
-.panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; }
-.panel-title.sm { font-size: .95rem; }
+/* ===== Dashboard shell ===== */
+.dash { margin: 16px 16px 0; display: grid; gap: 16px; }
 
-.overview { margin: 16px 16px 0; }
-.grid {
+/* ===== KPI row ===== */
+.kpi-row {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  padding: 16px 16px 0;
-  grid-template-columns: minmax(150px, 1fr) minmax(250px, 2.2fr) minmax(250px, 2fr);
-  grid-template-areas:
-    "users split brands"
-    "revenue revenue brands";
 }
-.users { grid-area: users; }
-.split { grid-area: split; }
-.brands { grid-area: brands; }
-.revenue { grid-area: revenue; }
-
-/* Stat cards */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
-.stat {
+.kpi {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  transition: border-color .15s, box-shadow .15s;
+  border-radius: 14px;
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+  overflow: hidden;
 }
-.stat:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgb(31 43 51 / .06); }
-.stat b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
-.stat small { display: block; font-size: .75rem; color: var(--muted); margin-top: 2px; }
-.stat.warn { background: color-mix(in srgb, var(--peach) 40%, #fff); border-color: var(--peach-line); }
-.stat.revenue-stat { background: color-mix(in srgb, var(--mint) 45%, #fff); border-color: var(--mint-line); }
-.info {
-  position: absolute;
-  right: 8px;
-  bottom: -9px;
-  display: grid;
-  background: var(--peach);
-  border: 1px solid var(--peach-line);
-  border-radius: 50%;
-  padding: 2px;
+.kpi .kpi-top { display: flex; align-items: center; gap: 12px; }
+.kpi .kpi-icon {
+  width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; flex: none;
 }
+.kpi.tone-teal   .kpi-icon { background: #2dd4bf; }
+.kpi.tone-blue   .kpi-icon { background: #1d4ed8; }
+.kpi.tone-orange .kpi-icon { background: #f97316; }
+.kpi.tone-pink   .kpi-icon { background: #ec4899; }
+.kpi .kpi-label { font-size: .78rem; color: var(--muted); font-weight: 700; }
+.kpi .kpi-value { font-size: 1.55rem; font-weight: 800; line-height: 1.1; }
+.kpi .kpi-delta { font-size: .74rem; color: var(--muted); font-weight: 700; }
+.kpi .kpi-delta.up   { color: #0e9f6e; }
+.kpi .kpi-delta.down { color: #e02424; }
+.kpi .kpi-spark { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); opacity: .9; }
+.kpi .kpi-spark svg { width: 96px; height: 44px; display: block; }
 
-.tile {
+/* ===== Main grid ===== */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.dash-grid > .panel { min-width: 0; }
+.panel {
+  background: #fff; border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px; box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+.panel-title { font-size: 1.05rem; font-weight: 800; margin: 0; }
+.panel-search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .8rem; background: #fff; }
+.panel-search input { border: 0; outline: none; background: transparent; font: inherit; width: 140px; }
+
+/* ===== Tables (Recent Orders) ===== */
+table.orders { width: 100%; border-collapse: collapse; font-size: .82rem; }
+table.orders thead th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.orders tbody td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.orders tbody tr:last-child td { border-bottom: 0; }
+.o-prod { display: flex; align-items: center; gap: 10px; }
+.o-thumb { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--mint); overflow: hidden; flex: none; display: grid; place-items: center; }
+.o-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.o-name { font-weight: 800; }
+.o-meta { font-size: .72rem; color: var(--muted); }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 999px; font-size: .7rem; font-weight: 800; border: 1px solid;
+}
+.pill.paid       { background: var(--mint);  border-color: var(--mint-line); }
+.pill.pending    { background: #fff5e6;      border-color: #f1d9a8; color: #b7791f; }
+.pill.cancelled  { background: #ffe4e6;      border-color: #fecdd3; color: #be123c; }
+.pill.processing { background: var(--accent-soft); border-color: var(--accent); }
+.pill.shipped, .pill.delivered { background: var(--mint); border-color: var(--mint-line); }
+
+/* ===== Sales overview (bar chart) ===== */
+.bar-chart { width: 100%; height: 240px; }
+.bar-chart svg { display: block; width: 100%; height: 100%; }
+.bar-chart .bar { fill: #2dd4bf; transition: fill .15s; }
+.bar-chart .bar:hover { fill: #0d9488; }
+.bar-chart .axis { fill: var(--muted); font: 700 10px "Nunito", sans-serif; }
+.bar-chart .grid-line { stroke: var(--line); stroke-dasharray: 3 4; }
+
+/* ===== Recent customers ===== */
+.cust-list { display: grid; gap: 10px; }
+.cust { display: flex; align-items: center; gap: 10px; }
+.cust .av {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--text);
+  display: grid; place-items: center; font-weight: 800; font-size: .8rem;
+  flex: none; overflow: hidden;
+}
+.cust .av img { width: 100%; height: 100%; object-fit: cover; }
+.cust .name { font-weight: 800; font-size: .86rem; }
+.cust .meta { font-size: .72rem; color: var(--muted); }
+
+/* ===== Sellers & Customers summary panel ===== */
+.people-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.people-col {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.people-eyebrow {
+  font-size: .68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.people-total {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin: 4px 0 2px;
+}
+.people-total small {
+  font-size: .85rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.people-meta { font-size: .74rem; color: var(--muted); }
+.people-meta .pill {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 800;
+  border: 1px solid;
+}
+.people-meta .pill.pending {
+  background: color-mix(in srgb, var(--peach) 60%, #fff);
+  border-color: var(--peach-line);
+}
+.people-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: .76rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+.people-link:hover { text-decoration: underline; }
+
+.top-sellers-mini ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.top-sellers-mini li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: .82rem;
+}
+.top-sellers-mini .rank {
   display: inline-grid;
   place-items: center;
-  flex: none;
-  width: 48px;
-  height: 44px;
-  border-radius: 10px;
-  border: 1px solid;
-  font-size: 1.15rem;
-}
-.tile.mint { background: var(--mint); border-color: var(--mint-line); }
-.tile.peach { background: var(--peach); border-color: var(--peach-line); }
-.tile.blue { background: var(--accent-soft); border-color: var(--accent); }
-
-/* Customers / Sellers toggle card */
-.users-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
-.users-head .panel-title { margin-bottom: 0; }
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  font-size: .7rem;
-  font-weight: 800;
-  line-height: 1;
-  flex: none;
-}
-.toggle button {
-  padding: 5px 10px;
-  border-radius: 999px;
-  color: var(--muted);
-  transition: background .15s, color .15s;
-}
-.toggle button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #fff;
-}
-
-.users .big { display: block; font-size: 1.6rem; font-weight: 800; margin-top: 14px; }
-.users small { color: var(--muted); display: block; margin-top: 2px; }
-.users-panel[hidden] { display: none !important; }
-
-/* Pie */
-.split-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 20px; }
-.pie { width: 150px; height: 150px; }
-.pie circle { fill: none; stroke-width: 18; }
-.p-on { stroke: var(--accent); }
-.p-sold { stroke: var(--accent-soft); }
-.legend { display: grid; gap: 16px; font-size: .85rem; }
-.legend li { display: flex; align-items: center; gap: 12px; }
-.legend b { display: block; font-size: .78rem; color: var(--muted); font-weight: 700; }
-.sw { width: 20px; height: 20px; border-radius: 5px; flex: none; }
-.sw.sold { background: var(--accent-soft); }
-.sw.on { background: var(--accent); }
-
-/* Top brands */
-.bars { display: grid; gap: 16px; margin-top: 8px; }
-.bars li { display: grid; grid-template-columns: 100px 1fr auto; align-items: center; gap: 10px; font-size: .74rem; }
-.b-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
-.b-track { display: block; height: 10px; }
-.b-track i { display: block; height: 100%; min-width: 10px; background: var(--accent); border-radius: 0 999px 999px 0; }
-.b-val { min-width: 40px; text-align: right; font-weight: 700; }
-
-/* Revenue */
-.panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-.range { font-size: .8rem; color: var(--muted); }
-.revenue-total {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--mint);
-  border: 1px solid var(--mint-line);
-  font-size: .8rem;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  font-size: .68rem;
   font-weight: 800;
 }
-.chart { position: relative; height: 230px; }
-.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.chart svg text { fill: var(--muted); font-size: 11px; }
-.empty, .chart-empty { color: var(--muted); font-size: .85rem; }
-
-/* Tablet */
-@media (max-width: 1100px) {
-  .grid { grid-template-columns: 1fr 2fr; grid-template-areas: "users split" "revenue revenue" "brands brands"; }
+.top-sellers-mini .s-name {
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+.top-sellers-mini .s-rev { font-weight: 800; color: var(--mint-line); }
 
-/* Mobile */
-@media (max-width: 760px) {
-  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "users" "split" "revenue" "brands"; }
-  .overview { margin: 12px 12px 0; }
-  .grid { padding: 12px 12px 0; }
+/* ===== Donut (revenue by category) ===== */
+.donut-wrap { display: flex; align-items: center; gap: 20px; }
+.donut { width: 150px; height: 150px; flex: none; }
+.donut circle { fill: none; stroke-width: 20; }
+.donut-label { text-align: center; font-weight: 800; }
+.donut-label small { display: block; color: var(--muted); font-weight: 700; font-size: .72rem; }
+.donut-legend { display: grid; gap: 10px; font-size: .82rem; }
+.donut-legend li { display: flex; align-items: center; gap: 8px; }
+.donut-legend .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+
+/* ===== Sales by county ===== */
+.county-list { display: grid; gap: 10px; margin-top: 12px; }
+.county { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: .82rem; }
+.county b { font-weight: 800; }
+.county .bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; grid-column: 1 / -1; }
+.county .bar i { display: block; height: 100%; background: #2dd4bf; border-radius: 999px; }
+
+/* ===== Bottom row: promo + top sellers ===== */
+.bottom-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; }
+.promo {
+  display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+}
+.promo .pic { width: 120px; height: 140px; border-radius: 12px; overflow: hidden; background: var(--mint); border: 1px solid var(--line); }
+.promo .pic img { width: 100%; height: 100%; object-fit: cover; }
+.promo .eyebrow { font-size: .72rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.promo .title { font-size: 1rem; font-weight: 800; margin: 4px 0 6px; }
+.promo .price { font-size: 1.1rem; font-weight: 800; color: #0e9f6e; }
+.promo .cta { display: inline-flex; margin-top: 8px; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .78rem; font-weight: 800; }
+
+/* ===== Top sellers table ===== */
+table.sellers { width: 100%; border-collapse: collapse; font-size: .82rem; }
+table.sellers th { text-align: left; font-size: .72rem; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+table.sellers td { padding: 10px; border-bottom: 1px solid var(--line); }
+table.sellers tbody tr:last-child td { border-bottom: 0; }
+
+/* ===== Empty state ===== */
+.empty { color: var(--muted); font-size: .85rem; padding: 8px 0; }
+
+/* ===== Responsive ===== */
+@media (max-width: 1180px) {
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid, .bottom-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .kpi-row { grid-template-columns: 1fr; }
+  .promo { grid-template-columns: 90px 1fr; }
+  .promo .pic { width: 90px; height: 100px; }
+  .kpi .kpi-spark { display: none; }
+  .people-grid { grid-template-columns: 1fr; }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<section class="panel overview" aria-labelledby="ov-h">
-  <h2 id="ov-h" class="panel-title">Overview</h2>
-  <div class="stats">
-    <a class="stat" href="{% url 'dashboard:inventory' %}">
-      <span class="tile mint"><svg class="i"><use href="#i-box"/></svg></span>
-      <span><b>{{ overview.on_sale }}</b><small>Products on sale</small></span>
-    </a>
-    <a class="stat" href="{% url 'dashboard:orders' %}">
-      <span class="tile mint"><svg class="i"><use href="#i-layers"/></svg></span>
-      <span><b>{{ overview.orders }}</b><small>Orders</small></span>
-    </a>
-    <a class="stat" href="{% url 'dashboard:reports' %}">
-      <span class="tile mint"><svg class="i"><use href="#i-trend"/></svg></span>
-      <span><b>{{ overview.sold }}</b><small>Items sold</small></span>
-    </a>
-    <a class="stat revenue-stat" href="{% url 'dashboard:reports' %}">
-      <span class="tile mint"><svg class="i"><use href="#i-chart"/></svg></span>
-      <span><b>{{ overview.revenue_label|default:"$0" }}</b><small>Total revenue</small></span>
-    </a>
-    <a class="stat warn" href="{% url 'dashboard:orders' %}?show=unpaid">
-      <span class="tile peach"><svg class="i"><use href="#i-clock"/></svg></span>
-      <span><b>{{ overview.awaiting }}</b><small>Awaiting payment</small></span>
-      <span class="info" title="Orders that have not been paid yet"><svg class="i" style="width:1em;height:1em"><use href="#i-info"/></svg></span>
-    </a>
-  </div>
-</section>
+<div class="dash">
 
-<div class="grid">
-  <section class="panel users" aria-labelledby="us-h">
-    <div class="users-head">
-      <h2 id="us-h" class="panel-title sm">People</h2>
-      <div class="toggle" role="group" aria-label="Show customers or sellers">
-        <button type="button" id="btn-customers" aria-pressed="true">Customers</button>
-        <button type="button" id="btn-sellers" aria-pressed="false">Sellers</button>
+  <!-- ============ KPI ROW ============ -->
+  <div class="kpi-row">
+    {% for key, k in kpis.items %}
+    <div class="kpi tone-{{ k.tone }}">
+      <div class="kpi-top">
+        <div class="kpi-icon">
+          <svg class="i" style="width:1.2em;height:1.2em"><use href="#{{ k.icon }}"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">
+            {% if key == "total_sales" %}Total Sales
+            {% elif key == "orders_value" %}Orders Value
+            {% elif key == "daily_orders" %}Daily Orders
+            {% else %}Daily Revenue{% endif %}
+          </div>
+          <div class="kpi-value">{{ k.value }}</div>
+        </div>
+      </div>
+      <div class="kpi-delta {% if k.delta and k.delta > 0 %}up{% elif k.delta and k.delta < 0 %}down{% endif %}">
+        {% if k.delta is None %}— {% elif k.delta >= 0 %}▲ {{ k.delta }}%{% else %}▼ {{ k.delta|cut:"-" }}%{% endif %}
+        compared to last month
+      </div>
+      <div class="kpi-spark">
+        <svg viewBox="0 0 96 44" preserveAspectRatio="none" aria-hidden="true">
+          {% if k.spark %}
+            <polyline points="
+              {% for v in k.spark %}{% if not forloop.first %} {% endif %}
+              {% widthratio forloop.counter0 12 96 %},{{ v }}
+              {% endfor %}" fill="none" stroke="#2dd4bf" stroke-width="2"/>
+          {% endif %}
+        </svg>
       </div>
     </div>
+    {% endfor %}
+  </div>
 
-    <div id="customers-panel">
-      <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
-      <b class="big">{{ overview.customers_label }}</b>
-      <small>Total customers</small>
-    </div>
+  <!-- ============ ROW 2: Recent Orders + Sales Overview ============ -->
+  <div class="dash-grid">
 
-    <div id="sellers-panel" hidden>
-      <span class="tile blue"><svg class="i"><use href="#i-users"/></svg></span>
-      <b class="big">{{ overview.sellers_label|default:"0" }}</b>
-      <small>Total sellers</small>
-    </div>
-  </section>
-
-  <section class="panel split" aria-labelledby="sp-h">
-    <h2 id="sp-h" class="panel-title sm">Inventory</h2>
-    <div class="split-body">
-      {% if split.total %}
-      <svg viewBox="0 0 36 36" class="pie" role="img"
-           aria-label="{{ split.sold_pct }}% sold, {{ split.on_sale_pct }}% on sale">
-        <circle class="p-on" cx="18" cy="18" r="9" pathLength="100"/>
-        <circle class="p-sold" cx="18" cy="18" r="9" pathLength="100"
-                stroke-dasharray="{{ split.sold_pct }} 100" transform="rotate(-90 18 18)"/>
-      </svg>
-      <ul class="legend">
-        <li><i class="sw sold"></i><span>Sold<b>{{ split.sold }} · {{ split.sold_pct }}%</b></span></li>
-        <li><i class="sw on"></i><span>On sale<b>{{ split.on_sale }} · {{ split.on_sale_pct }}%</b></span></li>
-      </ul>
+    <section class="panel">
+      <div class="panel-head">
+        <h3 class="panel-title">Recent Orders</h3>
+        <form class="panel-search" method="get" action="{% url 'dashboard:orders' %}">
+          <svg class="i" style="width:1em;height:1em"><use href="#i-search"/></svg>
+          <input type="search" name="q" placeholder="Search" aria-label="Search orders">
+        </form>
+      </div>
+      {% if recent_orders %}
+      <table class="orders">
+        <thead>
+          <tr><th></th><th>Product</th><th>Order date</th><th>Price</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for o in recent_orders %}
+          <tr>
+            <td>
+              <span class="o-thumb">
+                {% if o.image %}<img src="{{ o.image }}" alt="">{% endif %}
+              </span>
+            </td>
+            <td><span class="o-name">{{ o.product }}</span><br><span class="o-meta">{{ o.reference }}</span></td>
+            <td>{{ o.date|date:"M j, Y · H:i" }}</td>
+            <td>{{ o.total_label }}</td>
+            <td><span class="pill {{ o.status }}">{{ o.status_label }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
       {% else %}
-      <p class="empty">No products yet. Add your first one in Inventory.</p>
+      <p class="empty">No orders yet.</p>
       {% endif %}
-    </div>
-  </section>
+    </section>
 
-  <section class="panel brands" aria-labelledby="br-h">
-    <h2 id="br-h" class="panel-title sm">Top brands by sales</h2>
-    {% if brands %}
-    <ol class="bars">
-      {% for b in brands %}
-      <li>
-        <span class="b-name" title="{{ b.name }}">{{ b.name }}</span>
-        <span class="b-track"><i style="width: {{ b.pct }}%"></i></span>
-        <span class="b-val">{{ b.label }}</span>
-      </li>
-      {% endfor %}
-    </ol>
-    {% else %}
-    <p class="empty">Brand sales appear here after the first paid order.</p>
-    {% endif %}
-  </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h3 class="panel-title">Sales Overview</h3>
+      </div>
+      <div class="bar-chart">
+        <svg viewBox="0 0 400 240" preserveAspectRatio="none" role="img" aria-label="Monthly paid revenue">
+          {% for m in sales_overview.series %}
+          {% with idx=forloop.counter0 %}
+          {% with x=idx|add:1 %}
+          <rect class="bar" x="{% widthratio x 13 390 %}" y="{% widthratio m.value sales_overview.peak 200 %}"
+                width="18"
+                height="{% widthratio m.value sales_overview.peak 200 %}"
+                rx="3"
+                style="transform: translateY(-{% widthratio m.value sales_overview.peak 200 %}px);">
+            <title>{{ m.label }}: KSh {{ m.value|floatformat:0 }}</title>
+          </rect>
+          {% endwith %}
+          {% endwith %}
+          {% endfor %}
+          {% for m in sales_overview.series %}
+          {% with idx=forloop.counter0 %}
+          {% with x=idx|add:1 %}
+          <text class="axis" x="{% widthratio x 13 390 %}" y="225" text-anchor="middle">{{ m.label }}</text>
+          {% endwith %}
+          {% endwith %}
+          {% endfor %}
+        </svg>
+      </div>
+    </section>
 
-  <section class="panel revenue" aria-labelledby="rv-h">
-    <div class="panel-head">
-      <h2 id="rv-h" class="panel-title sm">Revenue</h2>
-      <span class="revenue-total">
-        <span>Total:</span>
-        <span>{{ overview.revenue_label|default:"$0" }}</span>
-      </span>
+  </div>
+
+  <!-- ============ ROW 3: Customers + Sellers summary + Donut + County ============ -->
+  <div class="dash-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);">
+
+    <section class="panel">
+      <div class="panel-head"><h3 class="panel-title">Recent Customers</h3></div>
+      {% if recent_customers %}
+      <div class="cust-list">
+        {% for c in recent_customers %}
+        <div class="cust">
+          <span class="av">
+            {% if c.avatar %}<img src="{{ c.avatar }}" alt="">{% else %}{{ c.initials }}{% endif %}
+          </span>
+          <div>
+            <div class="name">{{ c.name }}</div>
+            <div class="meta">{{ c.email }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">No customers yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h3 class="panel-title">Sellers &amp; Customers</h3>
+      </div>
+
+      <div class="people-grid">
+        <div class="people-col">
+          <div class="people-eyebrow">Customers</div>
+          <div class="people-total">{{ people_summary.customers.total }}</div>
+          <div class="people-meta">
+            <span>+{{ people_summary.customers.new_month }} new this month</span>
+          </div>
+          <a class="people-link" href="{% url 'dashboard:orders' %}">View their orders →</a>
+        </div>
+
+        <div class="people-col">
+          <div class="people-eyebrow">Sellers</div>
+          <div class="people-total">{{ people_summary.sellers.active }}<small> / {{ people_summary.sellers.total }}</small></div>
+          <div class="people-meta">
+            {% if people_summary.sellers.pending_apps %}
+              <span class="pill pending">{{ people_summary.sellers.pending_apps }} pending application{{ people_summary.sellers.pending_apps|pluralize }}</span>
+            {% else %}
+              <span>No pending applications</span>
+            {% endif %}
+          </div>
+          <a class="people-link" href="{% url 'dashboard:sellers' %}">Manage sellers →</a>
+        </div>
+      </div>
+
+      {% if people_summary.top_sellers %}
+      <div class="top-sellers-mini">
+        <div class="people-eyebrow" style="margin-top:12px">Top sellers</div>
+        <ol>
+          {% for s in people_summary.top_sellers %}
+          <li>
+            <span class="rank">{{ forloop.counter }}</span>
+            <span class="s-name">{{ s.business }}</span>
+            <span class="s-rev">{{ s.revenue_label }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h3 class="panel-title">Revenue by Category</h3></div>
+      {% if revenue_cat.slices %}
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 36 36" role="img" aria-label="Revenue by category">
+          <circle cx="18" cy="18" r="14" stroke="var(--line)"/>
+          {% for s in revenue_cat.slices %}
+          <circle cx="18" cy="18" r="14"
+                  stroke="{{ s.color }}"
+                  stroke-dasharray="{{ s.pct }} 100"
+                  transform="rotate({% widthratio forloop.counter0 1 1 %} 18 18)"/>
+          {% endfor %}
+        </svg>
+        <div>
+          <div class="donut-label">
+            KSh {{ revenue_cat.total|floatformat:0 }}
+            <small>Total revenue</small>
+          </div>
+          <ul class="donut-legend">
+            {% for s in revenue_cat.slices %}
+            <li><span class="sw" style="background:{{ s.color }}"></span>{{ s.label }} · {{ s.pct }}%</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% else %}
+      <p class="empty">No paid orders yet.</p>
+      {% endif %}
+    </section>
+
+  </div>
+
+  <!-- ============ ROW 4: Sales by County + Promo + Top Seller table ============ -->
+  <div class="dash-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);">
+
+    <section class="panel">
+      <div class="panel-head"><h3 class="panel-title">Sales by County</h3></div>
+      {% if sales_county %}
+      <div class="county-list">
+        {% for c in sales_county %}
+        <div class="county">
+          <b>{{ c.county }}</b>
+          <span>{{ c.value_label }}</span>
+          <span class="bar"><i style="width: {{ c.pct }}%"></i></span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">No county data yet.</p>
+      {% endif %}
+    </section>
+
+    <div class="bottom-row" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);">
+      <section class="panel" style="padding:0;background:transparent;border:0;box-shadow:none">
+        <div class="promo">
+          <div class="pic">
+            {% if recent_orders.0.image %}
+              <img src="{{ recent_orders.0.image }}" alt="">
+            {% endif %}
+          </div>
+          <div>
+            <div class="eyebrow">Featured</div>
+            <div class="title">Top seller this month</div>
+            <div class="price">{{ kpis.total_sales.value }}</div>
+            <a class="cta" href="{% url 'dashboard:reports' %}">See report</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3 class="panel-title">Top Seller Of The Month</h3></div>
+        {% if top_sellers %}
+        <table class="sellers">
+          <thead><tr><th>Seller</th><th>Qty</th><th>Revenue</th></tr></thead>
+          <tbody>
+            {% for s in top_sellers %}
+            <tr>
+              <td><b>{{ s.business }}</b><br><span class="o-meta">{{ s.email }}</span></td>
+              <td>{{ s.qty }}</td>
+              <td>{{ s.revenue_label }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="empty">No sellers with paid sales yet.</p>
+        {% endif %}
+      </section>
     </div>
-    <div class="chart" id="revenue-chart" data-empty="{% if revenue.peak is None %}1{% endif %}"></div>
-    <p class="chart-empty" id="revenue-empty" hidden>No paid orders in the last 6 months yet.</p>
-    {{ revenue|json_script:"revenue-data" }}
-  </section>
+
+  </div>
+
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-(function () {
-  var btnC = document.getElementById('btn-customers');
-  var btnS = document.getElementById('btn-sellers');
-  var pC = document.getElementById('customers-panel');
-  var pS = document.getElementById('sellers-panel');
-  if (!btnC || !btnS || !pC || !pS) return;
-
-  function show(which) {
-    var isCustomers = which === 'customers';
-    btnC.setAttribute('aria-pressed', isCustomers ? 'true' : 'false');
-    btnS.setAttribute('aria-pressed', isCustomers ? 'false' : 'true');
-    pC.hidden = !isCustomers;
-    pS.hidden = isCustomers;
-  }
-
-  btnC.addEventListener('click', function () { show('customers'); });
-  btnS.addEventListener('click', function () { show('sellers'); });
-})();
-</script>
 {% endblock %}

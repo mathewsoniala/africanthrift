@@ -1,0 +1,73 @@
+{% extends 'seller/base.html' %}
+{% block title %}Earnings{% endblock %}
+{% block heading %}Earnings{% endblock %}
+
+{% block content %}
+
+<div class="stats">
+  <div class="stat"><b>KSh {{ fin.gross|floatformat:0 }}</b><small>Gross sales</small></div>
+  <div class="stat"><b>KSh {{ fin.commission|floatformat:0 }}</b><small>Platform commission</small></div>
+  <div class="stat mint"><b>KSh {{ fin.earnings|floatformat:0 }}</b><small>Your earnings</small></div>
+  <div class="stat"><b>KSh {{ fin.paid_out|floatformat:0 }}</b><small>Paid out</small></div>
+  <div class="stat"><b>KSh {{ fin.pending|floatformat:0 }}</b><small>Pending</small></div>
+  <div class="stat peach"><b>KSh {{ fin.balance|floatformat:0 }}</b><small>Available balance</small></div>
+</div>
+
+<section class="panel">
+  <h3 class="panel-title">Request payout</h3>
+  <p style="color:var(--muted);font-size:.86rem;margin-bottom:12px;line-height:1.5">
+    Minimum payout: <b>KSh {{ fin.min_payout|floatformat:0 }}</b>.
+    {% if fin.pending > 0 %}
+      You already have a payout pending — it will be processed shortly.
+    {% elif fin.balance < fin.min_payout %}
+      You need more sales before you can request a payout.
+    {% endif %}
+  </p>
+  <form method="post" action="{% url 'seller:request_payout' %}"
+        onsubmit="return confirm('Request a payout of KSh {{ fin.balance|floatformat:0 }}?');">
+    {% csrf_token %}
+    <button type="submit" class="btn" {% if not can_request %}disabled{% endif %}>
+      Request payout (KSh {{ fin.balance|floatformat:0 }})
+    </button>
+  </form>
+</section>
+
+<section class="panel">
+  <h3 class="panel-title">Payout history</h3>
+  {% if payouts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th class="num">Amount</th>
+          <th>Status</th>
+          <th>Receipt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payouts %}
+        <tr>
+          <td>{{ p.created_at|date:"M j, Y" }}</td>
+          <td class="num">KSh {{ p.amount|floatformat:0 }}</td>
+          <td>
+            {% if p.status == 'paid' %}
+              <span class="pill on_sale">Paid</span>
+            {% elif p.status == 'pending' %}
+              <span class="pill hold">Pending</span>
+            {% else %}
+              <span class="pill deleted">{{ p.get_status_display }}</span>
+            {% endif %}
+          </td>
+          <td>{% if p.reference %}<code>{{ p.reference }}</code>{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No payouts yet.</p>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,22 @@
+.badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+         font-size: .72rem; font-weight: 800; border: 1px solid; white-space: nowrap; color: var(--text); }
+.badge + .badge { margin-left: 6px; }
+
+/* fulfilment status */
+.badge.pending    { background: color-mix(in srgb, var(--peach) 70%, #fff); border-color: var(--peach-line); }
+.badge.paid       { background: var(--mint); border-color: var(--mint-line); }
+.badge.processing { background: var(--accent-soft); border-color: var(--accent); }
+.badge.shipped    { background: var(--accent-soft); border-color: var(--accent); }
+.badge.delivered  { background: var(--mint); border-color: var(--mint-line); }
+.badge.cancelled  { background: #eee; border-color: #ccc; color: var(--muted); }
+
+/* payment state: lighter fill, so the two kinds of badge never look the same */
+.badge.pay         { background: #fff; }
+.badge.pay.paid    { background: color-mix(in srgb, var(--mint) 35%, #fff); border-color: var(--mint-line); }
+.badge.pay.waiting { background: color-mix(in srgb, var(--peach) 35%, #fff); border-color: var(--peach-line); }
+.badge.pay.failed  { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); }
+.badge.pay.unpaid  { color: var(--muted); }
+
+.status-form select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line);
+                      background: #fff; font-size: .78rem; max-width: 150px; }
+.filter-pill .count { margin-left: 6px; font-weight: 700; opacity: .75; }

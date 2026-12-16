@@ -1,30 +1,28 @@
 from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
-from django.core.cache import cache
 
 phone_validator = RegexValidator(
     regex=r'^\+?[0-9\s\-]{9,15}$',
     message="Enter a valid phone number, e.g. +254 700 000 000.",
 )
 
-# How long a pair stays locked for the customer who has been sent an M-Pesa prompt.
-# The STK prompt on the phone expires in about a minute or two, so 5 minutes is safe.
-# If the customer never pays, the lock simply runs out and the pair goes back on sale.
 PAYMENT_HOLD_MINUTES = 5
 
 
 # =====================================================================
-# Soft delete helpers (shared by Product and Category)
+# Soft delete helpers
 # =====================================================================
 class SoftDeleteQuerySet(models.QuerySet):
     def alive(self):
@@ -34,7 +32,6 @@ class SoftDeleteQuerySet(models.QuerySet):
         return self.filter(deleted_at__isnull=False)
 
     def delete(self):
-        # Bulk soft delete, e.g. the admin's "Delete selected ..."
         now = timezone.now()
         count = self.update(deleted_at=now, updated_at=now)
         return count, {self.model._meta.label: count}
@@ -47,7 +44,6 @@ class SoftDeleteManager(models.Manager):
     queryset_class = SoftDeleteQuerySet
 
     def get_queryset(self):
-        # The default manager hides soft-deleted rows
         return self.queryset_class(self.model, using=self._db).alive()
 
 
@@ -78,9 +74,8 @@ class User(AbstractUser):
         OTHER = 'other', 'Other'
         UNSPECIFIED = '', 'Prefer not to say'
 
-    # ---------- Identity ----------
-    first_name = models.CharField(max_length=150)          # required in forms
-    last_name = models.CharField(max_length=150)           # required in forms
+    first_name = models.CharField(max_length=150)
+    last_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=Role.choices,
                             default=Role.CUSTOMER, db_index=True)
@@ -88,7 +83,6 @@ class User(AbstractUser):
     gender = models.CharField(max_length=10, choices=Gender.choices, blank=True)
     avatar = models.ImageField(upload_to='avatars/', blank=True)
 
-    # ---------- Contact ----------
     phone = models.CharField(max_length=20, blank=True, validators=[phone_validator])
     address = models.CharField(max_length=255, blank=True)
     city = models.CharField(max_length=100, blank=True)
@@ -96,24 +90,23 @@ class User(AbstractUser):
     postal_code = models.CharField(max_length=20, blank=True)
     country = models.CharField(max_length=100, default='Kenya')
 
-    # ---------- Verification and preferences ----------
     email_verified = models.BooleanField(default=False)
     phone_verified = models.BooleanField(default=False)
     marketing_opt_in = models.BooleanField(default=False)
 
-    # ---------- Seller only ----------
     business_name = models.CharField(max_length=150, blank=True)
     business_description = models.TextField(blank=True)
     is_seller_verified = models.BooleanField(
-        default=False, help_text="Set by an admin after reviewing the seller.")
+        default=False,
+        help_text="Mirrors Seller.approved_at. Approve sellers with Seller.approve(); "
+                  "the dashboard checks Seller.is_approved.")
 
-    # ---------- Timestamps ----------
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
     objects = SoftDeleteUserManager()
-    REQUIRED_FIELDS = ['email', 'first_name', 'last_name']   # asked by createsuperuser
+    REQUIRED_FIELDS = ['email', 'first_name', 'last_name']
 
     # ---------- Role helpers ----------
     @property
@@ -136,6 +129,19 @@ class User(AbstractUser):
     def is_deleted(self):
         return self.deleted_at is not None
 
+    # ---------- Role changes (used by the admin) ----------
+    def make_seller(self):
+        """Raises ValidationError if the user has no business name."""
+        if not self.business_name:
+            raise ValidationError({'business_name': 'Sellers must provide a business name.'})
+        self.role = self.Role.SELLER
+        self.save(update_fields=['role', 'updated_at'])
+
+    def make_customer(self):
+        self.role = self.Role.CUSTOMER
+        self.is_seller_verified = False
+        self.save(update_fields=['role', 'is_seller_verified', 'updated_at'])
+
     # ---------- Validation ----------
     def clean(self):
         super().clean()
@@ -143,7 +149,6 @@ class User(AbstractUser):
             raise ValidationError({'business_name': 'Sellers must provide a business name.'})
 
     def save(self, *args, **kwargs):
-        # A brand-new account is never "deleted", whatever a form submitted
         if self._state.adding:
             self.deleted_at = None
         if self.is_superuser:
@@ -155,7 +160,7 @@ class User(AbstractUser):
     # ---------- Soft delete ----------
     def delete(self, *args, **kwargs):
         self.deleted_at = timezone.now()
-        self.is_active = False                  # blocks login
+        self.is_active = False
         self.save(update_fields=['deleted_at', 'is_active', 'updated_at'])
 
     def restore(self):
@@ -168,38 +173,125 @@ class User(AbstractUser):
 
 
 # =====================================================================
+# Seller
+# =====================================================================
+class Seller(models.Model):
+    """One-to-one profile of a user with the SELLER role."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="seller_profile",
+    )
+    business     = models.CharField(max_length=150)
+    phone        = models.CharField(max_length=20, blank=True, validators=[phone_validator])
+    mpesa_number = models.CharField(max_length=20, blank=True, validators=[phone_validator])
+    is_active    = models.BooleanField(default=True, db_index=True)
+    approved_at  = models.DateTimeField(null=True, blank=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+    updated_at   = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["business"], name="unique_seller_business"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self.user.is_seller:
+            raise ValidationError({"user": "Seller profile can only be attached to a SELLER user."})
+
+    def save(self, *args, **kwargs):
+        # Keep the linked user's business_name in sync with this profile
+        if self.user_id and self.user.business_name != self.business:
+            self.user.business_name = self.business
+            self.user.save(update_fields=["business_name", "updated_at"])
+        super().save(*args, **kwargs)
+
+    # ---------- Approval: approved_at is the one source of truth ----------
+    @property
+    def is_approved(self):
+        return self.is_active and self.approved_at is not None
+
+    def approve(self):
+        self.approved_at = self.approved_at or timezone.now()
+        self.save()
+        if not self.user.is_seller_verified:
+            self.user.is_seller_verified = True
+            self.user.save(update_fields=['is_seller_verified', 'updated_at'])
+
+    # ---------- Earnings ----------
+    def available_items(self):
+        """Sold items that are delivered and not yet part of a payout."""
+        return OrderItem.objects.filter(
+            seller=self, payout__isnull=True,
+            order__paid_at__isnull=False, order__status=Order.Status.DELIVERED)
+
+    def pending_items(self):
+        """Paid items still being fulfilled: earned, but not yet withdrawable."""
+        return OrderItem.objects.filter(
+            seller=self, payout__isnull=True, order__paid_at__isnull=False,
+            order__status__in=[Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED])
+
+    @staticmethod
+    def _total(items):
+        return sum((i.seller_earnings for i in items), Decimal('0'))
+
+    def available_balance(self):
+        return self._total(self.available_items())
+
+    def pending_balance(self):
+        return self._total(self.pending_items())
+
+    def paid_out_total(self):
+        return sum((p.amount for p in self.payouts.filter(status=Payout.Status.PAID)), Decimal('0'))
+
+    def request_payout(self):
+        """Group every available sale into one pending payout. Raises ValidationError."""
+        minimum = StoreSettings.load().min_payout_amount
+        with transaction.atomic():
+            seller = Seller.objects.select_for_update().get(pk=self.pk)   # one request at a time
+            if not seller.is_approved:
+                raise ValidationError("Your seller account has not been approved yet.")
+            if not seller.mpesa_number:
+                raise ValidationError("Add your M-Pesa number before requesting a payout.")
+            if seller.payouts.filter(status=Payout.Status.PENDING).exists():
+                raise ValidationError("You already have a payout waiting to be paid.")
+
+            items = list(seller.available_items().select_for_update(of=('self',)))
+            amount = self._total(items)
+            if amount < max(minimum, Decimal('1')):
+                raise ValidationError(
+                    f"The minimum payout is {minimum:,.0f}. You have {amount:,.0f} available.")
+
+            payout = Payout.objects.create(seller=seller, amount=amount)
+            OrderItem.objects.filter(pk__in=[i.pk for i in items]).update(payout=payout)
+            return payout
+
+    def __str__(self):
+        return f"{self.business} ({self.user.email})"
+
+
+# =====================================================================
 # Product
 # =====================================================================
 class ProductQuerySet(SoftDeleteQuerySet):
-    # ---------- Selling ----------
     def mark_sold(self):
-        """Take products off sale because they were sold. Only touches products that are
-        still on sale and returns how many were changed, so a pair that was already
-        sold (or removed) is never counted twice. Also clears any payment hold."""
         now = timezone.now()
         return self.filter(deleted_at__isnull=True).update(
             deleted_at=now, sold_at=now, updated_at=now,
             reserved_order=None, reserved_until=None)
 
     def restore(self):
-        # Putting a pair back on sale also clears its "sold" stamp and any hold
-        return self.update(deleted_at=None, sold_at=None,
-                           reserved_order=None, reserved_until=None,
-                           updated_at=timezone.now())
+        return self.update(
+            deleted_at=None, sold_at=None,
+            reserved_order=None, reserved_until=None,
+            updated_at=timezone.now())
 
-    # ---------- Payment hold (stops two orders being paid for the same pair) ----------
     def on_hold(self):
-        """Products that someone is being asked to pay for right now."""
         return self.filter(reserved_until__gt=timezone.now())
 
     def reserve(self, order, minutes=PAYMENT_HOLD_MINUTES):
-        """Lock these products for `order`. Returns how many were locked.
-
-        A product can be locked only if it is free, its old hold has run out, or
-        this same order already holds it. Another order of the same customer cannot
-        take it over, because its M-Pesa prompt may still be open.
-        This is one UPDATE statement, so the database decides the winner when two
-        customers try at the same moment."""
         now = timezone.now()
         return (self.filter(deleted_at__isnull=True)
                 .filter(Q(reserved_until__isnull=True)
@@ -209,17 +301,13 @@ class ProductQuerySet(SoftDeleteQuerySet):
                         reserved_until=now + timedelta(minutes=minutes)))
 
     def release(self, order):
-        """Give back the products that `order` was holding (payment failed or cancelled)."""
         return self.filter(reserved_order=order).update(
             reserved_order=None, reserved_until=None)
 
-    # on ProductQuerySet
-    def release_all(self):
-        now = timezone.now()
-        return self.filter(
-            Q(reserved_until__isnull=False) & Q(reserved_until__lt=now) |
-            Q(reserved_until__isnull=False)  # also catch orphaned holds
-        ).update(reserved_order=None, reserved_until=None)
+    def release_expired(self):
+        """Clear holds that have run out. Live holds are never touched."""
+        return self.filter(reserved_until__lt=timezone.now()).update(
+            reserved_order=None, reserved_until=None)
 
 
 class ProductManager(SoftDeleteManager):
@@ -227,7 +315,6 @@ class ProductManager(SoftDeleteManager):
 
 
 class Product(models.Model):
-    # Changed only by selling, holding, delete() and restore()
     STOCK_FIELDS = {'deleted_at', 'sold_at', 'reserved_order', 'reserved_until'}
 
     name = models.CharField(max_length=150)
@@ -235,7 +322,7 @@ class Product(models.Model):
     category = models.CharField(max_length=80)
     sizes = models.CharField(max_length=100, help_text="Comma separated, e.g. 40,41,42")
     price = models.DecimalField(max_digits=10, decimal_places=2,
-                                validators=[MinValueValidator(1)])   # M-Pesa minimum
+                                validators=[MinValueValidator(1)])
     image = models.ImageField(upload_to='products/')
     description = models.TextField(blank=True)
 
@@ -243,27 +330,34 @@ class Product(models.Model):
                                  validators=[MinValueValidator(0), MaxValueValidator(5)])
     reviews_count = models.PositiveIntegerField(default=0)
 
+    # Owner: blank means the shop itself owns this pair.
+    # PROTECT so removing a seller can never turn their pairs into shop stock.
+    seller = models.ForeignKey(
+        "Seller",
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name="products",
+        help_text="Leave blank for items the shop owns directly.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
-    sold_at = models.DateTimeField(
-        null=True, blank=True, db_index=True,
-        help_text="Set automatically when the item is paid for. Sold items are also hidden (deleted_at).")
+    sold_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
-    # ---------- Payment hold (set automatically, never edited by hand) ----------
     reserved_order = models.ForeignKey(
         'Order', null=True, blank=True, on_delete=models.SET_NULL,
-        related_name='reserved_products', editable=False,
-        help_text="The unpaid order that is currently being paid for this item.")
-    reserved_until = models.DateTimeField(
-        null=True, blank=True, db_index=True, editable=False,
-        help_text="While this time is in the future, nobody else can pay for this item.")
+        related_name='reserved_products', editable=False)
+    reserved_until = models.DateTimeField(null=True, blank=True, db_index=True, editable=False)
 
-    objects = ProductManager()                      # live products only
-    all_objects = ProductQuerySet.as_manager()      # everything, including deleted and sold
+    objects = ProductManager()
+    all_objects = ProductQuerySet.as_manager()
 
     class Meta:
-        ordering = ['-created_at']                  # newest first everywhere
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=["seller", "deleted_at"]),
+        ]
 
     @property
     def size_list(self):
@@ -279,32 +373,36 @@ class Product(models.Model):
 
     @property
     def is_on_hold(self):
-        """True while a customer is being asked to pay for this pair."""
         return bool(self.reserved_until and self.reserved_until > timezone.now())
+
+    @property
+    def inventory_status(self):
+        if self.is_sold:
+            return "sold"
+        if self.is_deleted:
+            return "deleted"
+        if self.is_on_hold:
+            return "reserved"
+        return "on_sale"
 
     def save(self, *args, **kwargs):
         if self._state.adding:
-            # A brand-new product is never "deleted", "sold" or "on hold"
             self.deleted_at = None
             self.sold_at = None
             self.reserved_order = None
             self.reserved_until = None
         elif not args and kwargs.get('update_fields') is None:
-            # An ordinary edit (e.g. the admin) must not write back old stock values:
-            # that could put a pair that was just sold back on sale
+            # An ordinary edit must not write back old stock values
             kwargs['update_fields'] = [
                 f.name for f in self._meta.concrete_fields
                 if not f.primary_key and f.name not in self.STOCK_FIELDS]
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        # Soft delete: keep the row, just stamp it
         self.deleted_at = timezone.now()
         self.save(update_fields=['deleted_at', 'updated_at'])
 
     def mark_sold(self):
-        """Soft-delete this product because it was sold.
-        Returns False if it was already sold or removed."""
         return Product.all_objects.filter(pk=self.pk).mark_sold() == 1
 
     def restore(self):
@@ -321,16 +419,6 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
-    @property
-    def inventory_status(self):
-        if self.is_sold:
-            return "sold"
-        if self.is_deleted:
-            return "deleted"
-        if self.is_on_hold:
-            return "reserved"
-        return "on_sale"
-
 
 # =====================================================================
 # Brand
@@ -338,14 +426,9 @@ class Product(models.Model):
 class Brand(models.Model):
     name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(max_length=70, unique=True, blank=True)
-    logo = models.ImageField(
-        upload_to='brands/', blank=True,
-        help_text="Transparent PNG, about 300x112 px. If empty, the brand name is shown as text.",
-    )
-    display_order = models.PositiveSmallIntegerField(
-        default=0, help_text="Lower numbers appear first in the strip.",
-    )
-    is_active = models.BooleanField(default=True, help_text="Untick to hide it without deleting.")
+    logo = models.ImageField(upload_to='brands/', blank=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -360,7 +443,6 @@ class Brand(models.Model):
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
-        # The home page filters its products by this brand's name (Home view, ?brand=)
         return f"{reverse('home')}?brand={self.slug}#products"
 
 
@@ -372,14 +454,14 @@ class Category(models.Model):
     slug = models.SlugField(max_length=90, unique=True, blank=True)
     image = models.ImageField(upload_to='categories/', blank=True)
     is_active = models.BooleanField(default=True)
-    sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers appear first.")
+    sort_order = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
-    objects = SoftDeleteManager()                       # live categories only
-    all_objects = SoftDeleteQuerySet.as_manager()       # everything, including deleted
+    objects = SoftDeleteManager()
+    all_objects = SoftDeleteQuerySet.as_manager()
 
     class Meta:
         ordering = ['sort_order', 'name']
@@ -387,7 +469,7 @@ class Category(models.Model):
 
     def save(self, *args, **kwargs):
         if self._state.adding:
-            self.deleted_at = None                  # new records are never "deleted"
+            self.deleted_at = None
         if not self.slug:
             self.slug = slugify(self.name)
         super().save(*args, **kwargs)
@@ -401,7 +483,6 @@ class Category(models.Model):
         self.save(update_fields=['deleted_at', 'updated_at'])
 
     def get_absolute_url(self):
-        # The home page pre-selects this category's chip (Home view, ?category=)
         return f"{reverse('home')}?category={self.slug}#products"
 
     def __str__(self):
@@ -413,15 +494,40 @@ class Category(models.Model):
 # =====================================================================
 class Order(models.Model):
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Pending'
-        PAID = 'paid', 'Paid'
+        PENDING    = 'pending',    'Pending'
+        PAID       = 'paid',       'Paid'
         PROCESSING = 'processing', 'Processing'
-        SHIPPED = 'shipped', 'Shipped'
-        DELIVERED = 'delivered', 'Delivered'
-        CANCELLED = 'cancelled', 'Cancelled'
+        SHIPPED    = 'shipped',    'Shipped'
+        DELIVERED  = 'delivered',  'Delivered'
+        CANCELLED  = 'cancelled',  'Cancelled'
 
     class PaymentMethod(models.TextChoices):
         MPESA = 'mpesa', 'M-Pesa'
+
+    class PaymentState(models.TextChoices):
+        PAID    = 'paid',    'Paid'
+        WAITING = 'waiting', 'Awaiting M-Pesa'
+        FAILED  = 'failed',  'Payment failed'
+        UNPAID  = 'unpaid',  'Unpaid'
+
+    # PAID and SHIPPED stay in Status so existing rows and the Django admin keep
+    # working, but the dashboard only lets staff pick these four.
+    DASHBOARD_STATUSES = (Status.PENDING, Status.PROCESSING, Status.DELIVERED, Status.CANCELLED)
+
+    # Which status may follow which. Anything else is refused.
+    TRANSITIONS = {
+        Status.PENDING:    {Status.PAID, Status.PROCESSING, Status.CANCELLED},
+        Status.PAID:       {Status.PROCESSING, Status.SHIPPED, Status.DELIVERED, Status.CANCELLED},
+        Status.PROCESSING: {Status.SHIPPED, Status.DELIVERED, Status.CANCELLED},
+        Status.SHIPPED:    {Status.DELIVERED},
+        Status.DELIVERED:  set(),
+        Status.CANCELLED:  set(),
+    }
+    # An order that has not been paid for is never fulfilled.
+    REQUIRES_PAYMENT = frozenset({Status.PROCESSING, Status.SHIPPED, Status.DELIVERED})
+
+    # Set by the check_payments command when M-Pesa says paid but the callback never came
+    AWAITING_CHECK = 'We are confirming your payment. Please do not pay again.'
 
     reference = models.CharField(max_length=12, unique=True, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -444,11 +550,10 @@ class Order(models.Model):
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
-    # ---------- M-Pesa payment tracking ----------
     mpesa_checkout_request_id = models.CharField(max_length=100, blank=True, db_index=True)
     mpesa_merchant_request_id = models.CharField(max_length=100, blank=True)
     mpesa_receipt = models.CharField(max_length=30, blank=True)
-    payment_result_code = models.IntegerField(null=True, blank=True)  # 0 = success
+    payment_result_code = models.IntegerField(null=True, blank=True)
     payment_result_desc = models.CharField(max_length=255, blank=True)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
@@ -469,26 +574,76 @@ class Order(models.Model):
     def save(self, *args, **kwargs):
         if not self.reference:
             self.reference = 'EH-' + get_random_string(8, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')
-        # Marking an order Paid (in the admin, say) always stamps the time
         if self.status == self.Status.PAID and not self.paid_at:
             self.paid_at = timezone.now()
             if kwargs.get('update_fields') is not None:
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'paid_at'}
         super().save(*args, **kwargs)
 
+    # ---------- Payment ----------
     @property
     def is_paid(self):
         return self.paid_at is not None
 
     @property
     def payment_state(self):
-        """'paid', 'failed', 'waiting' (prompt sent, no answer yet) or 'unpaid' (no prompt sent)."""
         if self.is_paid:
-            return 'paid'
-        # Any answer that did not mark the order paid, including an amount mismatch
+            return self.PaymentState.PAID
         if self.payment_result_code is not None:
-            return 'failed'
-        return 'waiting' if self.mpesa_checkout_request_id else 'unpaid'
+            return self.PaymentState.FAILED
+        if self.mpesa_checkout_request_id:
+            return self.PaymentState.WAITING
+        return self.PaymentState.UNPAID
+
+    def get_payment_state_display(self):
+        return self.PaymentState(self.payment_state).label
+
+    def mark_items_sold(self):
+        """Take this order's products off sale.
+        Returns True if one of them had already been sold or removed."""
+        product_ids = {pid for pid in self.items.values_list('product_id', flat=True) if pid}
+        if not product_ids:
+            return False
+        sold_now = Product.all_objects.filter(pk__in=product_ids).mark_sold()
+        return sold_now < len(product_ids)
+
+    # ---------- Status changes ----------
+    def status_change_error(self, new_status):
+        """Why `new_status` is not allowed right now, or None if it is."""
+        if new_status not in self.Status.values:
+            return "Unknown status."
+        if new_status == self.Status.PAID:
+            # Money is recorded only by the M-Pesa callback or an admin with the receipt code
+            return "Payment is recorded by M-Pesa, or by an admin with the receipt code."
+        if new_status not in self.TRANSITIONS.get(self.status, ()):
+            return (f"An order cannot go from {self.get_status_display()} "
+                    f"to {self.Status(new_status).label}.")
+        if new_status in self.REQUIRES_PAYMENT and not self.is_paid:
+            return "Payment has not been received, so this order cannot be processed yet."
+        return None
+
+    def available_status_changes(self):
+        """(value, label) pairs the dashboard may offer for this order right now."""
+        return [(s.value, s.label) for s in self.DASHBOARD_STATUSES
+                if self.status_change_error(s) is None]
+
+    def change_status(self, new_status):
+        """Validate under a row lock, save, then run side effects.
+
+        Raises ValidationError if the change is not allowed. The lock means a
+        payment callback cannot slip in between the check and the save.
+        """
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=self.pk)  # fresh state
+            if error := order.status_change_error(new_status):
+                raise ValidationError(error)
+            order.status = new_status
+            order.save(update_fields=['status', 'updated_at'])
+            if new_status == self.Status.CANCELLED:
+                Product.all_objects.release(order)   # put held pairs back on sale
+        # Keep the caller's instance in sync with what was saved
+        self.status, self.updated_at = order.status, order.updated_at
+        return order
 
     def __str__(self):
         return self.reference
@@ -498,23 +653,55 @@ class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='order_items')
-    # Copied at purchase time, so later edits to the product never change old orders
     product_name = models.CharField(max_length=150)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     size = models.CharField(max_length=100, blank=True)
     quantity = models.PositiveIntegerField(default=1)
 
+    # Copied from the product and the store settings when the order is made,
+    # so later changes never rewrite what a seller earned on an old sale.
+    seller = models.ForeignKey(
+        "Seller",
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name="order_items",
+        help_text="Snapshot of Product.seller at purchase time.",
+    )
+    commission_rate = models.DecimalField(
+        max_digits=5, decimal_places=4, default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+        help_text="Share kept by the shop, e.g. 0.10 = 10%. Snapshot at purchase time.",
+    )
+    # Set when this sale is included in a payout request
+    payout = models.ForeignKey(
+        "Payout", null=True, blank=True, on_delete=models.PROTECT, related_name="items",
+    )
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["seller", "order"]),
+        ]
+
     @property
     def line_total(self):
         return self.unit_price * self.quantity
+
+    @property
+    def commission_amount(self):
+        return (self.line_total * self.commission_rate).quantize(Decimal('0.01'), ROUND_HALF_UP)
+
+    @property
+    def seller_earnings(self):
+        """What the seller is owed for this line, or 0 for shop-owned pairs."""
+        if not self.seller_id:
+            return Decimal('0')
+        return self.line_total - self.commission_amount
 
     def __str__(self):
         return f"{self.quantity} x {self.product_name}"
 
 
 class PaymentAttempt(models.Model):
-    """One STK prompt. Kept so a late callback can still find its order."""
-    # PROTECT: an order that was asked for money cannot be deleted by accident
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='payment_attempts')
     checkout_request_id = models.CharField(max_length=100, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -524,6 +711,74 @@ class PaymentAttempt(models.Model):
 
     def __str__(self):
         return f"{self.order.reference} - {self.checkout_request_id}"
+
+
+# =====================================================================
+# Payout
+# =====================================================================
+class Payout(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID    = "paid",    "Paid"
+        FAILED  = "failed",  "Failed"
+
+    seller     = models.ForeignKey(Seller, on_delete=models.PROTECT, related_name="payouts")
+    amount     = models.DecimalField(max_digits=10, decimal_places=2,
+                                     validators=[MinValueValidator(1)])
+    status     = models.CharField(max_length=10, choices=Status.choices,
+                                  default=Status.PENDING, db_index=True)
+    reference  = models.CharField(max_length=30, blank=True)
+    notes      = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at    = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # One pending payout per seller, enforced by the database
+            models.UniqueConstraint(
+                fields=["seller"],
+                condition=models.Q(status="pending"),
+                name="one_pending_payout_per_seller",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.PAID and not self.paid_at:
+            self.paid_at = timezone.now()
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'paid_at'}
+        super().save(*args, **kwargs)
+
+    # ---------- Settling a pending payout ----------
+    def mark_paid(self, reference):
+        """Record that the money was sent. `reference` is the M-Pesa receipt code."""
+        reference = (reference or '').strip().upper()
+        if not reference:
+            raise ValidationError("Enter the M-Pesa receipt code for this payout.")
+        with transaction.atomic():
+            payout = Payout.objects.select_for_update().get(pk=self.pk)
+            if payout.status != self.Status.PENDING:
+                raise ValidationError("Only a pending payout can be marked paid.")
+            payout.status = self.Status.PAID
+            payout.reference = reference[:30]
+            payout.save()
+        self.status, self.reference, self.paid_at = payout.status, payout.reference, payout.paid_at
+
+    def mark_failed(self, notes=''):
+        """The payout was not sent: its sales become available again."""
+        with transaction.atomic():
+            payout = Payout.objects.select_for_update().get(pk=self.pk)
+            if payout.status != self.Status.PENDING:
+                raise ValidationError("Only a pending payout can be marked failed.")
+            payout.status = self.Status.FAILED
+            payout.notes = notes or payout.notes
+            payout.save()
+            payout.items.update(payout=None)
+        self.status, self.notes = payout.status, payout.notes
+
+    def __str__(self):
+        return f"{self.seller.business} · KSh {self.amount:,.0f} · {self.status}"
 
 
 # =====================================================================
@@ -542,6 +797,13 @@ class SellerApplication(models.Model):
         return f"{self.business} ({self.name})"
 
 
+# =====================================================================
+# Store settings
+# =====================================================================
+SETTINGS_CACHE_KEY = "store_settings_v1"
+SETTINGS_CACHE_SECONDS = 60
+
+
 class StoreSettings(models.Model):
     """Single-row store settings. Use StoreSettings.load()."""
     store_name        = models.CharField(max_length=120, default="EliteHockey")
@@ -549,13 +811,21 @@ class StoreSettings(models.Model):
     store_phone       = models.CharField(max_length=20, blank=True)
     currency_label    = models.CharField(max_length=8, default="KSh")
 
-    delivery_fee      = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    delivery_fee      = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                            validators=[MinValueValidator(0)])
 
-    commission_rate   = models.DecimalField(max_digits=5, decimal_places=4, default="0.10")
-    min_payout_amount = models.DecimalField(max_digits=10, decimal_places=2, default=1000)
+    commission_rate   = models.DecimalField(
+        max_digits=5, decimal_places=4, default=Decimal("0.10"),
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+        help_text="Share the shop keeps from each seller sale, e.g. 0.10 = 10%.")
+    min_payout_amount = models.DecimalField(max_digits=10, decimal_places=2, default=1000,
+                                            validators=[MinValueValidator(1)])
 
-    updated_at        = models.DateTimeField(auto_now=True)
-    updated_by        = models.ForeignKey(
+    # An escape hatch for a future auto-payout flow; keep False by default.
+    auto_approve_payouts = models.BooleanField(default=False)
+
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True, blank=True,
         on_delete=models.SET_NULL,
@@ -567,8 +837,9 @@ class StoreSettings(models.Model):
         verbose_name_plural = "Store settings"
 
     def save(self, *args, **kwargs):
-        self.pk = 1          # enforce singleton
+        self.pk = 1
         super().save(*args, **kwargs)
+        cache.delete(SETTINGS_CACHE_KEY)      # a changed setting applies at once
 
     @classmethod
     def load(cls):
@@ -576,14 +847,10 @@ class StoreSettings(models.Model):
         return obj
 
     def __str__(self):
-        return
+        return "Store settings"
 
-
-SETTINGS_CACHE_KEY = "store_settings_v1"
-SETTINGS_CACHE_SECONDS = 60
 
 def get_store_settings():
-    """Return the singleton StoreSettings, cached for 60s."""
     data = cache.get(SETTINGS_CACHE_KEY)
     if data is None:
         data = StoreSettings.load()
