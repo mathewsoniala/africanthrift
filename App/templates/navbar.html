@@ -622,6 +622,7 @@
         font-size: 1.6rem;
     }
 
+    .nav-link.sale-link { color: #c0392b; font-weight: 700; }
     .wl-thumb img { width: 100%; height: 100%; object-fit: contain; }
 
     .wl-info { min-width: 0; }
@@ -793,6 +794,9 @@
                 <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#brands">Brands</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#new-arrivals">New Drops</a></li>
                 <li class="nav-item"><a class="nav-link" href="{% url 'home' %}#categories">Equipments</a></li>
+                <li><a class="nav-link" href="{% url 'sale_products' %}">
+                    <i class="fa-solid fa-tag me-1" aria-hidden="true"></i>Sale
+                </a></li>
             </ul>
 
             <form class="solex-search me-lg-3" role="search" action="{% url 'search' %}" method="get" id="solexSearchForm" autocomplete="off">

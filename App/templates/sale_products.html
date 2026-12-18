@@ -1,0 +1,8 @@
+{% extends "navbar.html" %}
+{% load static %}
+
+{% block title %}On Sale{% endblock %}
+
+{% block body %}
+    {% include "Partials/products.html" with heading="On Sale" empty_title="No products on offer so far" empty_text="Check back soon — new discounts are added regularly." %}
+{% endblock %}

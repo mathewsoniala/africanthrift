@@ -1,403 +1,214 @@
-{% load l10n %}
-{# Needs the cart and wishlist partials included in navbar.html. Expects a "products" queryset from the view. #}
-{# Sizes are set by the seller in the admin as a comma-separated string, e.g. "40,41,42". Customers cannot change them. #}
-{# Product model needs: name, category, price, rating, reviews_count, description, image, size_list and is_on_hold. #}
-{# Sold pairs disappear by themselves: the page asks /api/availability/ every 30 seconds (see AVAILABILITY_URL below). #}
+{% load static l10n %}
 
 <style>
-    /* ---------- Colours: change the look of everything from here ---------- */
-    .pf-section,
-    #quickViewModal {
-        --pf-ink: #1f2a37;          /* main text */
-        --pf-muted: #6b7a8c;        /* secondary text */
-        --pf-line: #e6ebf1;         /* borders and dividers */
-        --pf-soft: #f3f6fa;         /* soft backgrounds */
-        --pf-soft-2: #e8eef5;       /* slightly deeper soft background */
-        --pf-accent: #3f6f95;       /* steel blue, used for key actions */
+    .pf-section {
+        --pf-ink: #1f2a37;
+        --pf-muted: #6b7a8c;
+        --pf-line: #e6ebf1;
+        --pf-soft: #f3f6fa;
+        --pf-soft-2: #e8eef5;
+        --pf-accent: #3f6f95;
         --pf-accent-dark: #345d7e;
         --pf-star: #e0a93b;
-        --pf-hold: #b7791f;         /* "payment in progress" badge */
-    }
-
-    .pf-section {
+        --pf-hold: #b7791f;
+        --pf-sale: #c0392b;
+        --pf-sale-soft: #fdecea;
         max-width: 1200px;
         margin: 1rem auto;
         padding: 1.75rem 1rem 2.5rem;
         scroll-margin-top: 80px;
     }
 
-    /* ---------- Header + tools ---------- */
     .pf-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 1rem;
-        margin-bottom: 1.1rem;
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 1rem; margin-bottom: 1.1rem;
     }
-
     .pf-title {
-        margin: 0;
-        font-size: 1rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--pf-ink);
+        margin: 0; font-size: 1rem; font-weight: 700;
+        letter-spacing: 0.08em; text-transform: uppercase; color: var(--pf-ink);
     }
-
     .pf-viewall {
-        border: 0;
-        background: none;
-        padding: 0;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--pf-accent);
+        border: 0; background: none; padding: 0; font-size: 0.85rem;
+        font-weight: 600; color: var(--pf-accent);
     }
-
     .pf-viewall:hover { color: var(--pf-accent-dark); text-decoration: underline; }
-    .pf-viewall:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 3px; border-radius: 4px; }
 
     .pf-tools {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1.25rem;
+        display: flex; flex-wrap: wrap; justify-content: space-between;
+        align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;
     }
-
     .pf-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-
     .pf-chip {
-        border: 1px solid var(--pf-line);
-        background: #fff;
-        color: var(--pf-muted);
-        font-size: 0.82rem;
-        font-weight: 600;
-        padding: 0.38rem 1rem;
-        border-radius: 50rem;
-        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        border: 1px solid var(--pf-line); background: #fff; color: var(--pf-muted);
+        font-size: 0.82rem; font-weight: 600; padding: 0.38rem 1rem; border-radius: 50rem;
     }
-
     .pf-chip:hover { border-color: #c5d0dc; color: var(--pf-ink); }
-    .pf-chip:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
     .pf-chip[aria-pressed="true"] { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
 
     .pf-sort { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--pf-muted); }
     .pf-sort select {
-        border: 1px solid var(--pf-line);
-        border-radius: 0.6rem;
-        padding: 0.38rem 0.7rem;
-        font-size: 0.82rem;
-        color: var(--pf-ink);
-        background: #fff;
+        border: 1px solid var(--pf-line); border-radius: 0.6rem;
+        padding: 0.38rem 0.7rem; font-size: 0.82rem;
+        color: var(--pf-ink); background: #fff;
     }
-    .pf-sort select:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
-
     .pf-count { font-size: 0.8rem; color: var(--pf-muted); margin: 0 0 0.9rem; }
 
-    /* ---------- Grid + cards ---------- */
     .pf-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-        gap: 1.25rem;
-    }
-
-    @keyframes pf-fade {
-        from { opacity: 0; transform: translateY(10px); }
-        to   { opacity: 1; transform: none; }
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1.25rem;
     }
 
     .pf-card {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        border: 1px solid var(--pf-line);
-        border-radius: 18px;
-        padding: 0.75rem 0.75rem 1rem;
-        background: #fff;
+        position: relative; display: flex; flex-direction: column;
+        border: 1px solid var(--pf-line); border-radius: 18px;
+        padding: 0.75rem 0.75rem 1rem; background: #fff;
         box-shadow: 0 1px 2px rgba(31, 42, 55, 0.04);
         transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
-        animation: pf-fade 0.4s ease backwards;
     }
-
-    .pf-card:nth-child(2) { animation-delay: 0.04s; }
-    .pf-card:nth-child(3) { animation-delay: 0.08s; }
-    .pf-card:nth-child(4) { animation-delay: 0.12s; }
-    .pf-card:nth-child(5) { animation-delay: 0.16s; }
-    .pf-card:nth-child(6) { animation-delay: 0.2s; }
-    .pf-card:nth-child(7) { animation-delay: 0.24s; }
-    .pf-card:nth-child(n+8) { animation-delay: 0.28s; }
-
     .pf-card[hidden] { display: none; }
 
-    /* Visual order: category, then name, then size, then price */
-    .pf-media   { order: 0; }
-    .pf-cat     { order: 1; }
-    .pf-name    { order: 2; }
-    .pf-size    { order: 3; }
-    .pf-row     { order: 4; }
+    .pf-media { order: 0; }
+    .pf-cat   { order: 1; }
+    .pf-name  { order: 2; }
+    .pf-size  { order: 3; }
+    .pf-row   { order: 4; }
     .pf-actions { order: 5; }
 
-    /* Heart button, floating on the photo */
     .pf-card .wishlist-btn {
-        position: absolute;
-        top: 1.05rem;
-        right: 1.05rem;
-        z-index: 2;
-        width: 36px;
-        height: 36px;
-        background: rgba(255, 255, 255, 0.9);
+        position: absolute; top: 1.05rem; right: 1.05rem; z-index: 2;
+        width: 36px; height: 36px; background: rgba(255, 255, 255, 0.9);
         box-shadow: 0 2px 8px rgba(31, 42, 55, 0.1);
     }
-
     .pf-card .wishlist-btn.is-liked { background: #fff0ef; }
 
-    /* "Payment in progress" badge, shown while another customer is paying for the pair */
     .pf-badge {
-        position: absolute;
-        top: 1.05rem;
-        left: 1.05rem;
-        z-index: 2;
-        padding: 0.22rem 0.6rem;
-        border-radius: 50rem;
-        background: #fff7e6;
-        border: 1px solid #f1d9a8;
-        color: var(--pf-hold);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.02em;
+        position: absolute; top: 1.05rem; left: 1.05rem; z-index: 2;
+        padding: 0.22rem 0.6rem; border-radius: 50rem;
+        background: #fff7e6; border: 1px solid #f1d9a8; color: var(--pf-hold);
+        font-size: 0.7rem; font-weight: 700;
     }
-
     .pf-badge[hidden] { display: none; }
-
     .pf-card.is-held .pf-media img { opacity: 0.55; }
 
-    /* Photo area: a plain, soft cool backdrop */
-    .pf-media {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 200px;
-        border: 0;
-        border-radius: 14px;
-        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
-        padding: 0.9rem;
-        color: #b8c3cf;
-        font-size: 2.4rem;
-        cursor: pointer;
-        overflow: hidden;
+    .pf-sale-chip {
+        position: absolute; top: 1.05rem; left: 1.05rem; z-index: 2;
+        padding: 0.22rem 0.6rem; border-radius: 50rem;
+        background: var(--pf-sale-soft); border: 1px solid #f3c1bb;
+        color: var(--pf-sale); font-size: 0.7rem; font-weight: 800;
     }
 
+    .pf-media {
+        display: flex; align-items: center; justify-content: center;
+        width: 100%; height: 200px; border: 0; border-radius: 14px;
+        background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
+        padding: 0.9rem; color: #b8c3cf; font-size: 2.4rem; cursor: pointer; overflow: hidden;
+    }
     .pf-media img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
+        width: 100%; height: 100%; object-fit: contain;
         filter: drop-shadow(0 8px 10px rgba(31, 42, 55, 0.12));
         transition: transform 0.35s ease, opacity 0.2s ease;
     }
 
-    .pf-media:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
-
     .pf-cat {
-        align-self: flex-start;
-        margin: 0.9rem 0 0;
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--pf-accent);
+        align-self: flex-start; margin: 0.9rem 0 0;
+        font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em;
+        text-transform: uppercase; color: var(--pf-accent);
     }
 
     .pf-name {
-        margin: 0.3rem 0 0;
-        font-size: 0.97rem;
-        font-weight: 700;
-        line-height: 1.3;
-        color: var(--pf-ink);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        min-height: 2.6em;
+        margin: 0.3rem 0 0; font-size: 0.97rem; font-weight: 700; line-height: 1.3;
+        color: var(--pf-ink); display: -webkit-box; -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em;
     }
-
     .pf-size { font-size: 0.78rem; color: var(--pf-muted); margin: 0.15rem 0 0.8rem; }
 
     .pf-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-top: auto;
-        padding-top: 0.7rem;
-        border-top: 1px solid var(--pf-line);
+        display: flex; justify-content: space-between; align-items: center;
+        margin-top: auto; padding-top: 0.7rem; border-top: 1px solid var(--pf-line);
     }
-
+    .pf-price-old { display: block; font-weight: 500; font-size: 0.78rem; color: var(--pf-muted); text-decoration: line-through; }
     .pf-price { font-weight: 700; font-size: 1.05rem; color: var(--pf-ink); }
+    .pf-price.is-sale { color: var(--pf-sale); }
     .pf-rating { font-size: 0.78rem; color: var(--pf-ink); white-space: nowrap; }
     .pf-rating .fa-star { color: var(--pf-star); }
     .pf-rating .pf-reviews { color: var(--pf-muted); }
 
     .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.9rem; }
-
     .pf-btn {
-        border: 1px solid var(--pf-line);
-        border-radius: 10px;
-        padding: 0.58rem 0.4rem;
-        font-size: 0.8rem;
-        font-weight: 600;
-        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        border: 1px solid var(--pf-line); border-radius: 10px;
+        padding: 0.58rem 0.4rem; font-size: 0.8rem; font-weight: 600;
     }
-
-    .pf-btn:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
-
     .pf-add { background: #fff; color: var(--pf-ink); border-color: #cfd8e2; }
     .pf-add:hover { background: var(--pf-soft); border-color: var(--pf-ink); }
-
     .pf-buy { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
-    .pf-buy:hover { background: var(--pf-accent-dark); border-color: var(--pf-accent-dark); color: #fff; }
-
-    .pf-btn:disabled,
-    .pf-btn:disabled:hover {
-        background: var(--pf-soft);
-        border-color: var(--pf-line);
-        color: #9aa7b6;
-        cursor: not-allowed;
+    .pf-buy:hover { background: var(--pf-accent-dark); border-color: var(--pf-accent-dark); }
+    .pf-btn:disabled, .pf-btn:disabled:hover {
+        background: var(--pf-soft); border-color: var(--pf-line); color: #9aa7b6; cursor: not-allowed;
     }
-
     .pf-view {
-        grid-column: 1 / -1;
-        border: 0;
-        background: transparent;
-        color: var(--pf-muted);
-        font-size: 0.8rem;
-        font-weight: 600;
-        padding: 0.25rem;
+        grid-column: 1 / -1; border: 0; background: transparent;
+        color: var(--pf-muted); font-size: 0.8rem; font-weight: 600; padding: 0.25rem;
     }
-
     .pf-view:hover { color: var(--pf-accent); text-decoration: underline; }
-    .pf-view:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; border-radius: 6px; }
 
-    .pf-empty { text-align: center; color: var(--pf-muted); padding: 3rem 1rem; }
+    .pf-empty {
+        grid-column: 1 / -1; text-align: center; padding: 3.5rem 1.5rem;
+        border: 1px dashed var(--pf-line); border-radius: 18px; background: var(--pf-soft);
+    }
+    .pf-empty b { display: block; color: var(--pf-ink); font-size: 1.05rem; margin-bottom: 0.35rem; }
+    .pf-empty span { color: var(--pf-muted); font-size: 0.9rem; }
 
     .pf-more { text-align: center; margin-top: 1.75rem; }
-
     .pf-more button {
-        border: 1px solid #cfd8e2;
-        background: #fff;
-        color: var(--pf-ink);
-        border-radius: 50rem;
-        padding: 0.62rem 1.7rem;
-        font-weight: 600;
-        font-size: 0.85rem;
-        transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        border: 1px solid #cfd8e2; background: #fff; color: var(--pf-ink);
+        border-radius: 50rem; padding: 0.62rem 1.7rem; font-weight: 600; font-size: 0.85rem;
     }
-
     .pf-more button:hover { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
-    .pf-more button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
 
-    @media (hover: hover) {
-        .pf-card:hover {
-            transform: translateY(-4px);
-            border-color: #d3dce6;
-            box-shadow: 0 18px 34px -22px rgba(31, 42, 55, 0.35);
-        }
-
-        .pf-card:hover .pf-media img { transform: scale(1.04); }
-    }
-
-    /* ---------- Quick view modal ---------- */
+    /* Quick view modal styles */
     #quickViewModal .modal-content {
-        border: 0;
-        border-radius: 22px;
-        overflow: hidden;
+        border: 0; border-radius: 22px; overflow: hidden;
         box-shadow: 0 30px 70px rgba(31, 42, 55, 0.25);
     }
-
     .qv-media {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 320px;
-        border-radius: 16px;
+        display: flex; align-items: center; justify-content: center;
+        height: 320px; border-radius: 16px;
         background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
-        padding: 1rem;
-        color: #b8c3cf;
-        font-size: 3.5rem;
-        overflow: hidden;
+        padding: 1rem; color: #b8c3cf; font-size: 3.5rem; overflow: hidden;
     }
-
     .qv-media img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(31, 42, 55, 0.14)); }
-
-    .qv-cat {
-        margin: 0;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--pf-accent);
-    }
-
+    .qv-cat { margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-accent); }
     .qv-name { font-size: 1.4rem; font-weight: 700; margin: 0.25rem 0 0.4rem; color: var(--pf-ink); }
     .qv-rating { font-size: 0.85rem; color: var(--pf-ink); }
     .qv-rating .fa-star { color: var(--pf-star); }
     .qv-price { font-size: 1.6rem; font-weight: 700; margin: 0.6rem 0; color: var(--pf-ink); }
+    .qv-price-old { display: block; font-size: 0.95rem; font-weight: 500; color: var(--pf-muted); text-decoration: line-through; }
+    .qv-price-now.is-sale { color: var(--pf-sale); }
     .qv-desc { color: var(--pf-muted); font-size: 0.9rem; }
-
     .qv-hold {
-        margin: 0 0 1rem;
-        padding: 0.5rem 0.75rem;
-        border-radius: 0.6rem;
-        background: #fff7e6;
-        border: 1px solid #f1d9a8;
-        color: var(--pf-hold);
-        font-size: 0.82rem;
-        font-weight: 600;
+        margin: 0 0 1rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem;
+        background: #fff7e6; border: 1px solid #f1d9a8; color: var(--pf-hold);
+        font-size: 0.82rem; font-weight: 600;
     }
-
     .qv-hold[hidden] { display: none; }
-
     .qv-size-label { font-size: 0.85rem; font-weight: 600; margin: 0 0 0.4rem; color: var(--pf-ink); }
     .qv-size-label small { font-weight: 400; color: var(--pf-muted); }
-
     .qv-size-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
-
     .qv-size-tag {
-        display: inline-block;
-        min-width: 3.4rem;
-        text-align: center;
-        border: 1px solid var(--pf-line);
-        background: var(--pf-soft);
-        border-radius: 0.5rem;
-        padding: 0.35rem 0.6rem;
-        font-size: 0.8rem;
-        font-weight: 600;
-        color: var(--pf-ink);
-        cursor: default;
-        user-select: none;
+        display: inline-block; min-width: 3.4rem; text-align: center;
+        border: 1px solid var(--pf-line); background: var(--pf-soft);
+        border-radius: 0.5rem; padding: 0.35rem 0.6rem;
+        font-size: 0.8rem; font-weight: 600; color: var(--pf-ink);
     }
-
     .qv-size-none { font-size: 0.85rem; color: var(--pf-muted); }
-
     .qv-actions { display: flex; gap: 0.6rem; align-items: center; }
     .qv-actions .pf-btn { flex: 1; padding: 0.7rem 0.5rem; font-size: 0.9rem; }
     .qv-actions .wishlist-btn { position: static; border: 1px solid var(--pf-line); box-shadow: none; flex: 0 0 auto; width: 44px; height: 44px; }
-
-    @media (max-width: 767.98px) {
-        .qv-media { height: 240px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .pf-card, .pf-media img, .pf-btn, .pf-chip, .pf-more button { transition: none; animation: none; }
-        .pf-card:hover, .pf-card:hover .pf-media img { transform: none; }
-    }
+    @media (max-width: 767.98px) { .qv-media { height: 240px; } }
 </style>
 
 <section id="products" class="pf-section" aria-labelledby="pfTitle">
-
     <div class="pf-head">
-        <h3 class="pf-title" id="pfTitle">Featured Products</h3>
+        <h3 class="pf-title" id="pfTitle">{{ heading|default:"Featured Products" }}</h3>
         <button type="button" class="pf-viewall" id="pfViewAll" aria-expanded="false" aria-controls="pfGrid">View all</button>
     </div>
 
@@ -405,10 +216,11 @@
         <div class="pf-chips" id="pfChips" role="group" aria-label="Filter by category"></div>
         <label class="pf-sort">Sort by
             <select id="pfSort">
-                <option value="featured">Featured</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-                <option value="rating">Top rated</option>
+                <option value="featured" {% if request.GET.sort != 'latest' and request.GET.sort != 'price-asc' and request.GET.sort != 'price-desc' and request.GET.sort != 'rating' %}selected{% endif %}>Featured</option>
+                <option value="latest" {% if request.GET.sort == 'latest' %}selected{% endif %}>Latest</option>
+                <option value="price-asc" {% if request.GET.sort == 'price-asc' %}selected{% endif %}>Price: low to high</option>
+                <option value="price-desc" {% if request.GET.sort == 'price-desc' %}selected{% endif %}>Price: high to low</option>
+                <option value="rating" {% if request.GET.sort == 'rating' %}selected{% endif %}>Top rated</option>
             </select>
         </label>
     </div>
@@ -416,25 +228,31 @@
     <p class="pf-count" id="pfCount" aria-live="polite"></p>
 
     <div class="pf-grid" id="pfGrid">
-    {% for p in products %}
+        {% for p in products %}
+        {% with sale_price=p.current_price %}
         <article class="pf-card{% if p.is_on_hold %} is-held{% endif %}"
                  data-id="{{ p.id }}"
                  data-index="{{ forloop.counter }}"
                  data-name="{{ p.name }}"
                  data-category="{{ p.category }}"
-                 data-price="{{ p.price|unlocalize }}"
+                 data-price="{{ sale_price|unlocalize }}"
+                 data-original-price="{{ p.price|unlocalize }}"
                  data-rating="{{ p.rating|unlocalize }}"
                  data-reviews="{{ p.reviews_count }}"
                  data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                  data-description="{{ p.description }}"
                  data-size="{{ p.size_list|join:' / ' }}"
-                 data-hold="{% if p.is_on_hold %}1{% endif %}">
+                 data-hold="{% if p.is_on_hold %}1{% endif %}"
+                 data-discounted="{% if p.is_discounted %}1{% endif %}">
 
+            {% if p.is_discounted %}
+                <span class="pf-sale-chip">-{{ p.discount_percent }}%</span>
+            {% endif %}
             <span class="pf-badge" {% if not p.is_on_hold %}hidden{% endif %}>Payment in progress</span>
 
             <button type="button" class="wishlist-btn" data-wishlist
                     data-id="{{ p.id }}" data-name="{{ p.name }}"
-                    data-price="{{ p.price|unlocalize }}"
+                    data-price="{{ sale_price|unlocalize }}"
                     data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                     aria-pressed="false" aria-label="Save {{ p.name }} to liked shoes">
                 <i class="fa-regular fa-heart" aria-hidden="true"></i>
@@ -442,9 +260,7 @@
 
             <button type="button" class="pf-media" data-quick-view aria-label="Quick view {{ p.name }}">
                 {% if p.image %}
-                    <img src="{{ p.image.url }}" alt="{{ p.name }}" loading="lazy"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <i class="fa-solid fa-shoe-prints" hidden aria-hidden="true"></i>
+                    <img src="{{ p.image.url }}" alt="{{ p.name }}" loading="lazy">
                 {% else %}
                     <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
                 {% endif %}
@@ -455,7 +271,14 @@
             <p class="pf-size">{% if p.size_list %}Size: {{ p.size_list|join:" / " }}{% else %}Size not listed{% endif %}</p>
 
             <div class="pf-row">
-                <span class="pf-price">KES {{ p.price|floatformat:"0g" }}</span>
+                <span>
+                    {% if p.is_discounted %}
+                        <span class="pf-price-old">KES {{ p.price|floatformat:"0g" }}</span>
+                    {% endif %}
+                    <span class="pf-price{% if p.is_discounted %} is-sale{% endif %}">
+                        KES {{ sale_price|floatformat:"0g" }}
+                    </span>
+                </span>
                 <span class="pf-rating">
                     <i class="fa-solid fa-star" aria-hidden="true"></i> {{ p.rating|floatformat:1 }}
                     <span class="pf-reviews">({{ p.reviews_count }})</span>
@@ -466,7 +289,7 @@
                 <button type="button" class="pf-btn pf-add" data-add-to-cart
                         {% if p.is_on_hold %}disabled{% endif %}
                         data-id="{{ p.id }}" data-name="{{ p.name }}"
-                        data-price="{{ p.price|unlocalize }}"
+                        data-price="{{ sale_price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                         data-size="{{ p.size_list|join:' / ' }}">
                     <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>Add to cart
@@ -474,7 +297,7 @@
                 <button type="button" class="pf-btn pf-buy" data-buy-now
                         {% if p.is_on_hold %}disabled{% endif %}
                         data-id="{{ p.id }}" data-name="{{ p.name }}"
-                        data-price="{{ p.price|unlocalize }}"
+                        data-price="{{ sale_price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                         data-size="{{ p.size_list|join:' / ' }}">
                     Buy now
@@ -484,7 +307,13 @@
                 </button>
             </div>
         </article>
-    {% endfor %}
+        {% endwith %}
+        {% empty %}
+        <div class="pf-empty">
+            <b>{{ empty_title|default:"No products found" }}</b>
+            <span>{{ empty_text|default:"Check back soon — new shoes are added regularly." }}</span>
+        </div>
+        {% endfor %}
     </div>
 
     <p class="pf-empty" id="pfEmpty" hidden>No shoes to show yet.</p>
@@ -494,7 +323,7 @@
     </div>
 </section>
 
-<!-- ================= QUICK VIEW MODAL ================= -->
+{% if not hide_quickview %}
 <div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="qvName" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
@@ -515,14 +344,11 @@
                         <div class="qv-rating" id="qvRating"></div>
                         <div class="qv-price" id="qvPrice"></div>
                         <p class="qv-desc" id="qvDesc"></p>
-
                         <p class="qv-hold" id="qvHold" role="status" hidden>
                             Another customer is paying for this pair right now. Check back in a few minutes.
                         </p>
-
                         <p class="qv-size-label">Size <small>(set by the seller)</small></p>
-                        <div class="qv-size-list" id="qvSizes" role="list" aria-label="Sizes listed by the seller"></div>
-
+                        <div class="qv-size-list" id="qvSizes" role="list"></div>
                         <div class="qv-actions">
                             <button type="button" class="wishlist-btn" id="qvHeart" data-wishlist
                                     data-id="" data-name="" data-price="" data-image="" aria-pressed="false">
@@ -537,316 +363,237 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        // ---------- Settings you can change ----------
-        var INITIAL = 8;                    // cards shown before "Show all"
-        var CURRENCY = 'KES';               // keep the same as the cart
-        var CHECKOUT_URL = '';              // e.g. "/checkout/" once that page exists. Empty = open the cart drawer
-        var AVAILABILITY_URL = '/api/availability/';   // must match the URL of the ProductAvailability view in urls.py
-        var POLL_SECONDS = 30;              // how often the page checks for sold pairs
+(function () {
+    var INITIAL = {{ initial_count|default:8 }};
+    var CURRENCY = 'KES';
+    var CHECKOUT_URL = '';
+    var grid = document.getElementById('pfGrid');
+    if (!grid || grid.dataset.init) return;
+    grid.dataset.init = '1';
 
-        var grid = document.getElementById('pfGrid');
-        if (!grid) return;
+    var cards = Array.prototype.slice.call(grid.querySelectorAll('.pf-card'));
+    var chipsEl = document.getElementById('pfChips');
+    var sortEl = document.getElementById('pfSort');
+    var countEl = document.getElementById('pfCount');
+    var moreBtn = document.getElementById('pfMore');
+    var viewAllBtn = document.getElementById('pfViewAll');
+    var state = { category: 'all', sort: '{{ request.GET.sort|default:"featured" }}', expanded: false };
 
-        var cards = Array.prototype.slice.call(grid.querySelectorAll('.pf-card'));
-        var chipsEl = document.getElementById('pfChips');
-        var sortEl = document.getElementById('pfSort');
-        var countEl = document.getElementById('pfCount');
-        var emptyEl = document.getElementById('pfEmpty');
-        var moreBtn = document.getElementById('pfMore');
-        var viewAllBtn = document.getElementById('pfViewAll');
+    var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
 
-        var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
-
-        var state = { category: 'all', sort: 'featured', expanded: false };
-
-        // Fisher–Yates shuffle — fresh order on every page load when sort === 'featured'
-        function shuffle(arr) {
-            for (var i = arr.length - 1; i > 0; i--) {
-                var j = Math.floor(Math.random() * (i + 1));
-                var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-            }
-            return arr;
+    function shuffle(a) {
+        for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
         }
+        return a;
+    }
 
-        // ---------- Category chips (built from the cards themselves) ----------
-        function buildChips() {
-            var categories = [];
-            cards.forEach(function (c) {
-                var cat = c.dataset.category;
-                if (cat && categories.indexOf(cat) === -1) categories.push(cat);
-            });
+    function buildChips() {
+        var cats = [];
+        cards.forEach(function (c) {
+            var cat = c.dataset.category;
+            if (cat && cats.indexOf(cat) === -1) cats.push(cat);
+        });
+        chipsEl.replaceChildren();
+        ['all'].concat(cats).forEach(function (cat) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'pf-chip'; b.dataset.cat = cat;
+            b.textContent = cat === 'all' ? 'All' : cat;
+            b.setAttribute('aria-pressed', cat === state.category ? 'true' : 'false');
+            chipsEl.appendChild(b);
+        });
+    }
+    buildChips();
 
-            if (state.category !== 'all' && categories.indexOf(state.category) === -1) {
-                state.category = 'all';      // the selected category has nothing left
-            }
+    var sorters = {
+        'latest':     function (a, b) { return Number(b.dataset.index) - Number(a.dataset.index); },
+        'price-asc':  function (a, b) { return Number(a.dataset.price) - Number(b.dataset.price); },
+        'price-desc': function (a, b) { return Number(b.dataset.price) - Number(a.dataset.price); },
+        'rating':     function (a, b) { return Number(b.dataset.rating) - Number(a.dataset.rating); }
+    };
 
-            chipsEl.replaceChildren();
-            ['all'].concat(categories).forEach(function (cat) {
-                var b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'pf-chip';
-                b.dataset.cat = cat;
-                b.textContent = cat === 'all' ? 'All' : cat;
-                b.setAttribute('aria-pressed', cat === state.category ? 'true' : 'false');
-                chipsEl.appendChild(b);
-            });
-        }
+    function apply() {
+        var list = cards.filter(function (c) {
+            return state.category === 'all' || c.dataset.category === state.category;
+        });
+        if (state.sort === 'featured') list = shuffle(list);
+        else if (sorters[state.sort]) list.sort(sorters[state.sort]);
 
-        buildChips();
-
-        // ---------- Sorters for explicit options only ----------
-        // 'featured' is handled by shuffle() inside apply()
-        var sorters = {
-            'price-asc':  function (a, b) { return Number(a.dataset.price) - Number(b.dataset.price); },
-            'price-desc': function (a, b) { return Number(b.dataset.price) - Number(a.dataset.price); },
-            'rating':     function (a, b) { return Number(b.dataset.rating) - Number(a.dataset.rating); }
-        };
-
-        // ---------- Filter, sort (or shuffle), limit ----------
-        function apply() {
-            var list = cards.filter(function (c) {
-                return state.category === 'all' || c.dataset.category === state.category;
-            });
-
-            if (state.sort === 'featured') {
-                list = shuffle(list);                        // ← fresh order every refresh
-            } else {
-                list.sort(sorters[state.sort]);
-            }
-
-            cards.forEach(function (c) { c.hidden = true; });
-
-            var shown = 0;
-            list.forEach(function (c, i) {
-                grid.appendChild(c);                         // puts the card in the new order
-                var visible = state.expanded || i < INITIAL;
-                c.hidden = !visible;
-                if (visible) shown++;
-            });
-
-            emptyEl.hidden = list.length > 0;
-            countEl.textContent = list.length ? 'Showing ' + shown + ' of ' + list.length + ' shoes' : '';
-
-            var needsMore = list.length > INITIAL;
-            if (!needsMore) state.expanded = false;
-            moreBtn.hidden = !needsMore;
-            moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
-            viewAllBtn.hidden = !needsMore;
-            viewAllBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
-        }
-
-        chipsEl.addEventListener('click', function (e) {
-            var b = e.target.closest('.pf-chip');
-            if (!b) return;
-            state.category = b.dataset.cat;
-            state.expanded = false;
-            chipsEl.querySelectorAll('.pf-chip').forEach(function (x) {
-                x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
-            });
-            apply();
+        cards.forEach(function (c) { c.hidden = true; });
+        var shown = 0;
+        list.forEach(function (c, i) {
+            grid.appendChild(c);
+            var visible = state.expanded || i < INITIAL;
+            c.hidden = !visible;
+            if (visible) shown++;
         });
 
-        sortEl.addEventListener('change', function () { state.sort = sortEl.value; apply(); });
+        countEl.textContent = list.length ? 'Showing ' + shown + ' of ' + list.length + ' shoes' : '';
+        var needsMore = list.length > INITIAL;
+        if (!needsMore) state.expanded = false;
+        moreBtn.hidden = !needsMore;
+        moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
+        viewAllBtn.hidden = !needsMore;
+        viewAllBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
+    }
 
-        function toggleExpanded() {
-            state.expanded = !state.expanded;
-            apply();
-            if (!state.expanded) document.getElementById('products').scrollIntoView({ behavior: 'smooth' });
-        }
-
-        moreBtn.addEventListener('click', toggleExpanded);
-        viewAllBtn.addEventListener('click', toggleExpanded);
-
+    chipsEl.addEventListener('click', function (e) {
+        var b = e.target.closest('.pf-chip'); if (!b) return;
+        state.category = b.dataset.cat; state.expanded = false;
+        chipsEl.querySelectorAll('.pf-chip').forEach(function (x) {
+            x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+        });
         apply();
-
-        // ---------- Buy now (on the cards) ----------
-        function goCheckout() {
-            if (CHECKOUT_URL) { window.location.href = CHECKOUT_URL; }
-            else if (window.Cart) { window.Cart.open(); }
-        }
-
-        document.addEventListener('click', function (e) {
-            var btn = e.target.closest('[data-buy-now]');
-            if (!btn || btn.disabled) return;
-            if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable Buy now.'); return; }
-            window.Cart.add({
-                id: btn.dataset.id, name: btn.dataset.name, price: btn.dataset.price,
-                image: btn.dataset.image, size: btn.dataset.size
-            });
-            goCheckout();
-        });
-
-        // ---------- Quick view ----------
-        var qvEl = document.getElementById('quickViewModal');
-        var qvImg = document.getElementById('qvImg');
-        var qvIcon = document.getElementById('qvIcon');
-        var qvSizes = document.getElementById('qvSizes');
-        var qvHeart = document.getElementById('qvHeart');
-        var qvHold = document.getElementById('qvHold');
-        var qvAdd = document.getElementById('qvAdd');
-        var qvBuy = document.getElementById('qvBuy');
-        var current = null;
-
-        function ratingText(d) {
-            var rating = Number(d.rating) || 0;
-            return rating.toFixed(1) + '  (' + (d.reviews || 0) + ' reviews)';
-        }
-
-        function openQuickView(card) {
-            current = card.dataset;
-
-            document.getElementById('qvCat').textContent = current.category;
-            document.getElementById('qvName').textContent = current.name;
-            document.getElementById('qvPrice').textContent = money.format(Number(current.price) || 0);
-            document.getElementById('qvDesc').textContent = current.description || '';
-
-            var ratingEl = document.getElementById('qvRating');
-            ratingEl.replaceChildren();
-            var star = document.createElement('i');
-            star.className = 'fa-solid fa-star';
-            star.setAttribute('aria-hidden', 'true');
-            ratingEl.appendChild(star);
-            ratingEl.appendChild(document.createTextNode(' ' + ratingText(current)));
-
-            var held = current.hold === '1';
-            qvHold.hidden = !held;
-            qvAdd.disabled = held;
-            qvBuy.disabled = held;
-
-            if (current.image) {
-                qvImg.hidden = false;
-                qvIcon.hidden = true;
-                qvImg.alt = current.name;
-                qvImg.onerror = function () { qvImg.hidden = true; qvIcon.hidden = false; };
-                qvImg.src = current.image;
-            } else {
-                qvImg.hidden = true;
-                qvIcon.hidden = false;
-                qvImg.removeAttribute('src');
-            }
-
-            qvSizes.replaceChildren();
-            if (current.size) {
-                current.size.split(' / ').forEach(function (s) {
-                    var tag = document.createElement('span');
-                    tag.className = 'qv-size-tag';
-                    tag.setAttribute('role', 'listitem');
-                    tag.textContent = s.trim();
-                    qvSizes.appendChild(tag);
-                });
-            } else {
-                var none = document.createElement('span');
-                none.className = 'qv-size-none';
-                none.textContent = 'Size not listed';
-                qvSizes.appendChild(none);
-            }
-
-            qvHeart.dataset.id = current.id;
-            qvHeart.dataset.name = current.name;
-            qvHeart.dataset.price = current.price;
-            qvHeart.dataset.image = current.image;
-            if (window.Wishlist && window.Wishlist.sync) window.Wishlist.sync();
-
-            bootstrap.Modal.getOrCreateInstance(qvEl).show();
-        }
-
-        grid.addEventListener('click', function (e) {
-            var trigger = e.target.closest('[data-quick-view]');
-            if (!trigger) return;
-            openQuickView(trigger.closest('.pf-card'));
-        });
-
-        function addFromQuickView(buyNow) {
-            if (!current || current.hold === '1') return;
-            if (!window.Cart) { console.warn('Include partials/cart_modal.html to enable the cart.'); return; }
-
-            window.Cart.add({
-                id: current.id, name: current.name, price: current.price,
-                image: current.image, size: current.size
-            });
-
-            qvEl.addEventListener('hidden.bs.modal', function () {
-                if (buyNow) { goCheckout(); } else { window.Cart.open(); }
-            }, { once: true });
-            bootstrap.Modal.getOrCreateInstance(qvEl).hide();
-        }
-
-        qvAdd.addEventListener('click', function () { addFromQuickView(false); });
-        qvBuy.addEventListener('click', function () { addFromQuickView(true); });
-
-        // ---------- Live stock ----------
-        function setHold(card, held) {
-            card.dataset.hold = held ? '1' : '';
-            card.classList.toggle('is-held', held);
-            var badge = card.querySelector('.pf-badge');
-            if (badge) badge.hidden = !held;
-            card.querySelectorAll('.pf-add, .pf-buy').forEach(function (b) { b.disabled = held; });
-
-            if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
-                qvHold.hidden = !held;
-                qvAdd.disabled = held;
-                qvBuy.disabled = held;
-            }
-        }
-
-        function removeCard(card) {
-            var i = cards.indexOf(card);
-            if (i > -1) cards.splice(i, 1);
-
-            if (current && String(current.id) === card.dataset.id && qvEl.classList.contains('show')) {
-                bootstrap.Modal.getOrCreateInstance(qvEl).hide();
-            }
-            card.remove();
-        }
-
-        var checking = false;
-
-        function checkAvailability() {
-            if (checking || !cards.length) return;
-
-            var ids = cards.slice(0, 300).map(function (c) { return c.dataset.id; });
-            checking = true;
-
-            fetch(AVAILABILITY_URL + '?ids=' + encodeURIComponent(ids.join(',')), {
-                headers: { 'Accept': 'application/json' },
-                credentials: 'same-origin',
-                cache: 'no-store'
-            })
-            .then(function (res) {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                return res.json();
-            })
-            .then(function (data) {
-                var available = (data.available || []).map(String);
-                var onHold = (data.on_hold || []).map(String);
-                var removed = false;
-
-                cards.slice().forEach(function (card) {
-                    if (ids.indexOf(card.dataset.id) === -1) return;
-                    if (available.indexOf(card.dataset.id) === -1) {
-                        removeCard(card);
-                        removed = true;
-                    } else {
-                        setHold(card, onHold.indexOf(card.dataset.id) !== -1);
-                    }
-                });
-
-                if (removed) { buildChips(); apply(); }
-            })
-            .catch(function () {})
-            .then(function () { checking = false; });
-        }
-
-        setInterval(checkAvailability, POLL_SECONDS * 1000);
-        document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) checkAvailability();
-        });
-        window.addEventListener('pageshow', function (e) {
-            if (e.persisted) checkAvailability();
-        });
-        checkAvailability();
     });
+
+    sortEl.addEventListener('change', function () {
+        state.sort = sortEl.value;
+        if (sortEl.value !== 'featured') {
+            window.location = '?sort=' + encodeURIComponent(sortEl.value);
+        } else {
+            window.location = window.location.pathname;
+        }
+    });
+
+    function toggle() {
+        state.expanded = !state.expanded; apply();
+        if (!state.expanded) document.getElementById('products').scrollIntoView({ behavior: 'smooth' });
+    }
+    moreBtn.addEventListener('click', toggle);
+    viewAllBtn.addEventListener('click', toggle);
+
+    // ---------- Buy now ----------
+    function goCheckout() {
+        if (CHECKOUT_URL) { window.location.href = CHECKOUT_URL; }
+        else if (window.Cart) { window.Cart.open(); }
+    }
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-buy-now]');
+        if (!btn || btn.disabled) return;
+        if (!window.Cart) return;
+        window.Cart.add({
+            id: btn.dataset.id, name: btn.dataset.name, price: btn.dataset.price,
+            image: btn.dataset.image, size: btn.dataset.size
+        });
+        goCheckout();
+    });
+
+    // ---------- Quick view ----------
+    var qvEl = document.getElementById('quickViewModal');
+    var qvImg = document.getElementById('qvImg');
+    var qvIcon = document.getElementById('qvIcon');
+    var qvSizes = document.getElementById('qvSizes');
+    var qvHeart = document.getElementById('qvHeart');
+    var qvHold = document.getElementById('qvHold');
+    var qvAdd = document.getElementById('qvAdd');
+    var qvBuy = document.getElementById('qvBuy');
+    var current = null;
+
+    function ratingText(d) {
+        var rating = Number(d.rating) || 0;
+        return rating.toFixed(1) + '  (' + (d.reviews || 0) + ' reviews)';
+    }
+
+    function openQuickView(card) {
+        if (!qvEl) return;
+        current = card.dataset;
+
+        document.getElementById('qvCat').textContent = current.category;
+        document.getElementById('qvName').textContent = current.name;
+        document.getElementById('qvDesc').textContent = current.description || '';
+
+        var qvPrice = document.getElementById('qvPrice');
+        qvPrice.replaceChildren();
+        if (current.discounted === '1') {
+            var oldEl = document.createElement('span');
+            oldEl.className = 'qv-price-old';
+            oldEl.textContent = money.format(Number(card.dataset.originalPrice || 0));
+            qvPrice.appendChild(oldEl);
+        }
+        var nowEl = document.createElement('span');
+        nowEl.className = 'qv-price-now' + (current.discounted === '1' ? ' is-sale' : '');
+        nowEl.textContent = money.format(Number(current.price) || 0);
+        qvPrice.appendChild(nowEl);
+
+        var ratingEl = document.getElementById('qvRating');
+        ratingEl.replaceChildren();
+        var star = document.createElement('i');
+        star.className = 'fa-solid fa-star';
+        star.setAttribute('aria-hidden', 'true');
+        ratingEl.appendChild(star);
+        ratingEl.appendChild(document.createTextNode(' ' + ratingText(current)));
+
+        var held = current.hold === '1';
+        qvHold.hidden = !held;
+        qvAdd.disabled = held;
+        qvBuy.disabled = held;
+
+        if (current.image) {
+            qvImg.hidden = false;
+            qvIcon.hidden = true;
+            qvImg.alt = current.name;
+            qvImg.onerror = function () { qvImg.hidden = true; qvIcon.hidden = false; };
+            qvImg.src = current.image;
+        } else {
+            qvImg.hidden = true;
+            qvIcon.hidden = false;
+            qvImg.removeAttribute('src');
+        }
+
+        qvSizes.replaceChildren();
+        if (current.size) {
+            current.size.split(' / ').forEach(function (s) {
+                var tag = document.createElement('span');
+                tag.className = 'qv-size-tag';
+                tag.setAttribute('role', 'listitem');
+                tag.textContent = s.trim();
+                qvSizes.appendChild(tag);
+            });
+        } else {
+            var none = document.createElement('span');
+            none.className = 'qv-size-none';
+            none.textContent = 'Size not listed';
+            qvSizes.appendChild(none);
+        }
+
+        qvHeart.dataset.id = current.id;
+        qvHeart.dataset.name = current.name;
+        qvHeart.dataset.price = current.price;
+        qvHeart.dataset.image = current.image;
+        if (window.Wishlist && window.Wishlist.sync) window.Wishlist.sync();
+
+        bootstrap.Modal.getOrCreateInstance(qvEl).show();
+    }
+
+    grid.addEventListener('click', function (e) {
+        var trigger = e.target.closest('[data-quick-view]');
+        if (!trigger) return;
+        openQuickView(trigger.closest('.pf-card'));
+    });
+
+    function addFromQuickView(buyNow) {
+        if (!current || current.hold === '1') return;
+        if (!window.Cart) return;
+
+        window.Cart.add({
+            id: current.id, name: current.name, price: current.price,
+            image: current.image, size: current.size
+        });
+
+        qvEl.addEventListener('hidden.bs.modal', function () {
+            if (buyNow) { goCheckout(); } else { window.Cart.open(); }
+        }, { once: true });
+        bootstrap.Modal.getOrCreateInstance(qvEl).hide();
+    }
+
+    if (qvAdd) qvAdd.addEventListener('click', function () { addFromQuickView(false); });
+    if (qvBuy) qvBuy.addEventListener('click', function () { addFromQuickView(true); });
+
+    apply();
+})();
 </script>

@@ -2,16 +2,11 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.forms import PasswordResetForm
 
-from App.models import Brand, Category, Product, StoreSettings
+
+from App.models import Brand, Category, Product, StoreSettings, Offer
 
 
 class AdminAuthenticationForm(AuthenticationForm):
-    """Dashboard sign-in. Same checks as the customer form, plus: staff only.
-
-    Customers who type their (correct) password here are told they have no
-    dashboard access. This only happens after the password is verified, so it
-    can't be used to discover which usernames exist."""
-
     remember_me = forms.BooleanField(required=False, label="Keep me signed in")
 
     error_messages = {
@@ -102,7 +97,6 @@ class BrandForm(forms.ModelForm):
         if not name:
             raise forms.ValidationError("Brand name is required.")
 
-        # Prevent duplicate brand names (case-insensitive)
         qs = Brand.objects.filter(name__iexact=name)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -113,7 +107,6 @@ class BrandForm(forms.ModelForm):
     def clean_slug(self):
         slug = (self.cleaned_data.get("slug") or "").strip().lower()
         if not slug:
-            # blank is fine — the model's save() will auto-generate a unique slug
             return ""
 
         qs = Brand.objects.filter(slug=slug)
@@ -141,7 +134,6 @@ class CategoryForm(forms.ModelForm):
         if not name:
             raise forms.ValidationError("Category name is required.")
 
-        # Prevent duplicate category names (case-insensitive), include soft-deleted
         qs = Category.all_objects.filter(name__iexact=name)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -152,7 +144,6 @@ class CategoryForm(forms.ModelForm):
     def clean_slug(self):
         slug = (self.cleaned_data.get("slug") or "").strip().lower()
         if not slug:
-            # blank is fine — the model's save() will auto-generate a unique slug
             return ""
 
         qs = Category.all_objects.filter(slug=slug)
@@ -166,9 +157,43 @@ class CategoryForm(forms.ModelForm):
 
 
 class AdminPasswordResetForm(PasswordResetForm):
-    """Same as Django's PasswordResetForm — just a named subclass for clarity.
-
-    Django's default get_users already filters to is_active=True AND
-    has_usable_password=True, which is what we want for admins.
-    """
     pass
+
+
+class OfferForm(forms.ModelForm):
+    class Meta:
+        model = Offer
+        fields = ["product", "discount_percent", "starts_at", "ends_at"]
+        widgets = {
+            "starts_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "ends_at": forms.DateTimeInput(
+                attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Exclude any product that already has an ACTIVE offer (live, scheduled, or
+        # paused-but-active). This matches Offer.clean()'s overlap check.
+        busy = Offer.objects.filter(is_active=True).values_list("product_id", flat=True)
+        self.fields["product"].queryset = (
+            Product.objects.exclude(pk__in=busy).order_by("name"))
+        self.fields["starts_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+        self.fields["ends_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+        self.fields["ends_at"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        # Run the model's overlap validation against the cleaned values.
+        if cleaned and cleaned.get("product"):
+            offer = Offer(
+                product=cleaned["product"],
+                discount_percent=cleaned.get("discount_percent"),
+                starts_at=cleaned.get("starts_at"),
+                ends_at=cleaned.get("ends_at"),
+            )
+            try:
+                offer.clean()
+            except forms.ValidationError as e:
+                raise e
+        return cleaned

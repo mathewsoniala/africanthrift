@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import get_user_model, logout
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -14,21 +15,19 @@ from django.db import transaction
 from django.db.models import Count, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from App.finance import seller_finance
 from App.models import (Order, OrderItem, Payout, Product, SETTINGS_CACHE_KEY,
-                        Seller, SellerApplication, StoreSettings, Brand, Category)
+                        Seller, SellerApplication, StoreSettings, Brand, Category, Offer)
 from App.views import CUSTOMER_CARE_FAQS, SIZE_GUIDE, STORE_NAME
 
 from . import stats
-from .forms import AdminAuthenticationForm, ProductForm, StoreSettingsForm, BrandForm, CategoryForm,  AdminPasswordResetForm
-from django.contrib.auth import views as auth_views
-from django.urls import reverse_lazy
-
+from .forms import (AdminAuthenticationForm, ProductForm, StoreSettingsForm,
+                    BrandForm, CategoryForm, AdminPasswordResetForm, OfferForm)
 
 
 LOGIN_TEMPLATE = 'dashboard/login.html'
@@ -43,6 +42,7 @@ NAV = [
     ('brands',     'Brands',     'dashboard:brands',     'i-trend'),
     ('categories', 'Categories', 'dashboard:categories', 'i-layers'),
     ('orders',     'Orders',     'dashboard:orders',     'i-layers'),
+    ('sale',       'On Sale',    'dashboard:on_sale',    'i-tag'),
     ('purchase',   'Purchase',   'dashboard:purchase',   'i-cart'),
     ('reports',    'Reporting',  'dashboard:reports',    'i-chart'),
     ('payouts',    'Payouts',    'dashboard:payouts',    'i-cash'),
@@ -184,7 +184,7 @@ def Inventory(request):
     else:
         qs = all_qs
 
-    qs = qs.select_related("reserved_order").order_by("-created_at")
+    qs = qs.select_related("reserved_order").prefetch_related("offers").order_by("-created_at")
     paginator = Paginator(qs, 20)
     page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -217,7 +217,9 @@ def Inventory(request):
             "category": p.category,
             "sizes": p.size_list,
             "image": p.image,
-            "price_label": f"KSh {p.price:,.0f}",
+            "price_label": f"KSh {p.current_price:,.0f}",
+            "old_price_label": f"KSh {p.price:,.0f}" if p.is_discounted else "",
+            "discount_percent": p.discount_percent,
             "status": p.inventory_status,
             "is_on_hold": p.is_on_hold,
             "reserved_until": p.reserved_until,
@@ -255,7 +257,7 @@ def ProductAdd(request):
 @dashboard_required
 def ProductDetail(request, pk):
     product = get_object_or_404(
-        Product.all_objects.prefetch_related("reserved_order"), pk=pk,
+        Product.all_objects.prefetch_related("reserved_order", "offers"), pk=pk,
     )
     context = base_context(request, "inventory")
     context.update({
@@ -294,6 +296,69 @@ def ProductDelete(request, pk):
     product = get_object_or_404(Product.all_objects, pk=pk)
     product.delete()
     return redirect("dashboard:inventory")
+
+
+@dashboard_required
+def ProductDiscount(request, pk):
+    """Jump to the On Sale page with this product preselected in the offer form."""
+    product = get_object_or_404(Product.all_objects, pk=pk)
+    if Offer.objects.live().filter(product=product).exists():
+        messages.info(request, f"{product.name} already has a live offer.")
+        return redirect("dashboard:on_sale")
+    return redirect(f"{reverse('dashboard:on_sale')}?product={product.pk}")
+
+
+# ---------- On sale (offers) ----------
+@dashboard_required
+def on_sale(request):
+    initial = {}
+    product_id = request.GET.get("product")
+    if product_id:
+        initial["product"] = product_id
+
+    form = OfferForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        offer = form.save(commit=False)
+        offer.created_by = request.user
+        offer.full_clean()
+        offer.save()
+        messages.success(request, f"Offer created for {offer.product.name}.")
+        return redirect("dashboard:on_sale")
+
+    live_product_ids = Offer.objects.live().values_list("product_id", flat=True)
+    available = Product.objects.exclude(pk__in=live_product_ids)
+
+    context = base_context(request, "sale")
+    context.update({
+        "form": form,
+        "offers": Offer.objects.select_related("product"),
+        "live_count": Offer.objects.live().count(),
+        "available_count": available.count(),
+        "prices": {str(p.pk): float(p.price) for p in available},
+    })
+    return render(request, "dashboard/on_sale.html", context)
+
+
+@dashboard_required
+@require_POST
+def on_sale_toggle(request, pk):
+    offer = get_object_or_404(Offer, pk=pk)
+    offer.is_active = not offer.is_active
+    offer.save(update_fields=["is_active", "updated_at"])
+    messages.success(
+        request,
+        f"Offer for {offer.product.name} {'resumed' if offer.is_active else 'paused'}.")
+    return redirect("dashboard:on_sale")
+
+
+@dashboard_required
+@require_POST
+def on_sale_delete(request, pk):
+    offer = get_object_or_404(Offer, pk=pk)
+    name = offer.product.name
+    offer.delete()
+    messages.success(request, f"Offer for {name} removed.")
+    return redirect("dashboard:on_sale")
 
 
 # ---------- Orders ----------
@@ -786,7 +851,6 @@ def Sellers(request):
     apps = SellerApplication.objects.order_by("-id")[:50]
     sellers = Seller.objects.select_related("user").order_by("-id")
 
-    # One-shot credentials card shown right after approving a seller
     welcome = request.session.pop("seller_welcome", None)
 
     context = base_context(request, "sellers")
@@ -821,7 +885,7 @@ def SellerApprove(request, pk):
             first = app.name.split()[0] if app.name else ""
             last = " ".join(app.name.split()[1:]) if app.name and len(app.name.split()) > 1 else ""
 
-            temp_password = secrets.token_urlsafe(9)   # ~12 char readable password
+            temp_password = secrets.token_urlsafe(9)
             user = User.objects.create_user(
                 username=username,
                 email=app.email,
@@ -849,7 +913,6 @@ def SellerApprove(request, pk):
         app.delete()
 
     if temp_password:
-        # Stash the credentials in the session; Sellers() pops this and shows it once.
         request.session["seller_welcome"] = {
             "business": business_name,
             "email":    email,
@@ -914,6 +977,7 @@ def SellerActivate(request, pk):
     seller.save(update_fields=["is_active", "approved_at", "updated_at"])
     messages.success(request, f"{seller.business} reactivated.")
     return redirect("dashboard:seller_detail", pk=seller.pk)
+
 
 # ---------- Brands ----------
 @dashboard_required
@@ -1034,9 +1098,10 @@ def CategoryEdit(request, pk):
 def CategoryDelete(request, pk):
     cat = get_object_or_404(Category.all_objects, pk=pk)
     name = cat.name
-    cat.delete()                     # soft delete
+    cat.delete()
     messages.success(request, f"Category “{name}” removed.")
     return redirect("dashboard:categories")
+
 
 # ---------- Password reset (admins) ----------
 class AdminPasswordResetView(auth_views.PasswordResetView):

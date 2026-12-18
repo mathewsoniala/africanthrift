@@ -309,9 +309,22 @@ class ProductQuerySet(SoftDeleteQuerySet):
         return self.filter(reserved_until__lt=timezone.now()).update(
             reserved_order=None, reserved_until=None)
 
+    # ---------- Offers ----------
+    def with_offers(self):
+        """Prefetch offers so Product.current_offer / current_price cost no extra queries."""
+        return self.prefetch_related('offers')
 
-class ProductManager(SoftDeleteManager):
-    queryset_class = ProductQuerySet
+    def discounted(self):
+        """Products that have a live offer right now."""
+        live_ids = Offer.objects.live().values('product_id')
+        return self.filter(pk__in=live_ids)
+
+
+class ProductManager(models.Manager.from_queryset(ProductQuerySet)):
+    """Exposes every ProductQuerySet method on Product.objects and hides soft-deleted rows."""
+
+    def get_queryset(self):
+        return super().get_queryset().alive()
 
 
 class Product(models.Model):
@@ -322,7 +335,8 @@ class Product(models.Model):
     category = models.CharField(max_length=80)
     sizes = models.CharField(max_length=100, help_text="Comma separated, e.g. 40,41,42")
     price = models.DecimalField(max_digits=10, decimal_places=2,
-                                validators=[MinValueValidator(1)])
+                                validators=[MinValueValidator(1)],
+                                help_text="Regular price. Offers never change this value.")
     image = models.ImageField(upload_to='products/')
     description = models.TextField(blank=True)
 
@@ -385,6 +399,35 @@ class Product(models.Model):
             return "reserved"
         return "on_sale"
 
+    # ---------- Offers and pricing ----------
+    @property
+    def current_offer(self):
+        """The live offer for this product, or None.
+
+        Uses prefetched offers when available (see ProductQuerySet.with_offers),
+        otherwise runs one query.
+        """
+        now = timezone.now()
+        for offer in self.offers.all():
+            if offer.is_live_at(now):
+                return offer
+        return None
+
+    @property
+    def is_discounted(self):
+        return self.current_offer is not None
+
+    @property
+    def discount_percent(self):
+        offer = self.current_offer
+        return offer.discount_percent if offer else 0
+
+    @property
+    def current_price(self):
+        """What a customer pays right now. USE THIS when creating an OrderItem."""
+        offer = self.current_offer
+        return offer.sale_price if offer else self.price
+
     def save(self, *args, **kwargs):
         if self._state.adding:
             self.deleted_at = None
@@ -418,6 +461,105 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# =====================================================================
+# Offer (on-sale discounts, created by an admin from the dashboard)
+# =====================================================================
+class OfferQuerySet(models.QuerySet):
+    def live(self):
+        """Active, started, not ended, and the pair is still available."""
+        now = timezone.now()
+        return (self.filter(is_active=True,
+                            starts_at__lte=now,
+                            product__deleted_at__isnull=True)   # sold pairs are soft deleted too
+                .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)))
+
+
+class Offer(models.Model):
+    """A percentage discount on one product for a period of time.
+
+    The product's own `price` is never changed: the sale price is computed from it,
+    so ending or deleting an offer puts the regular price straight back.
+    """
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="offers")
+    discount_percent = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(90)],
+        help_text="Percentage taken off the regular price, 1 to 90.")
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Leave empty to run until an admin pauses or deletes it.")
+    is_active = models.BooleanField(default=True, help_text="Untick to pause the offer.")
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = OfferQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["product", "is_active"]),
+        ]
+
+    # ---------- Price ----------
+    @property
+    def sale_price(self):
+        """Whole shillings (M-Pesa takes whole amounts), never below 1."""
+        raw = self.product.price * (Decimal(100) - self.discount_percent) / Decimal(100)
+        return max(raw.quantize(Decimal('1'), ROUND_HALF_UP), Decimal('1'))
+
+    @property
+    def saving(self):
+        return self.product.price - self.sale_price
+
+    # ---------- State ----------
+    def is_live_at(self, when):
+        return (self.is_active
+                and self.starts_at <= when
+                and (self.ends_at is None or self.ends_at > when))
+
+    @property
+    def is_live(self):
+        return self.is_live_at(timezone.now())
+
+    @property
+    def state(self):
+        """live / scheduled / paused / expired, used for the dashboard badge."""
+        now = timezone.now()
+        if not self.is_active:
+            return "paused"
+        if self.ends_at and self.ends_at <= now:
+            return "expired"
+        if self.starts_at > now:
+            return "scheduled"
+        return "live"
+
+    # ---------- Validation ----------
+    def clean(self):
+        super().clean()
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "End must be after the start."})
+
+        # No two active offers for the same pair may overlap in time
+        if self.product_id and self.is_active and self.starts_at:
+            clashes = Offer.objects.filter(product_id=self.product_id, is_active=True)
+            if self.pk:
+                clashes = clashes.exclude(pk=self.pk)
+            if self.ends_at:
+                clashes = clashes.filter(starts_at__lt=self.ends_at)
+            clashes = clashes.filter(Q(ends_at__isnull=True) | Q(ends_at__gt=self.starts_at))
+            if clashes.exists():
+                raise ValidationError(
+                    "This product already has an offer running in that period.")
+
+    def __str__(self):
+        return f"{self.product.name}: {self.discount_percent}% off"
 
 
 # =====================================================================
@@ -669,7 +811,14 @@ class OrderItem(models.Model):
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='order_items')
     product_name = models.CharField(max_length=150)
+    # Price actually charged. When an offer is live, set this from Product.current_price.
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    # What the pair cost without the offer, and the discount applied. Snapshots for reports.
+    original_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Regular price at purchase time. Empty on orders made before offers existed.")
+    discount_percent = models.PositiveSmallIntegerField(
+        default=0, help_text="Offer discount applied at purchase time.")
     size = models.CharField(max_length=100, blank=True)
     quantity = models.PositiveIntegerField(default=1)
 
@@ -697,12 +846,28 @@ class OrderItem(models.Model):
             models.Index(fields=["seller", "order"]),
         ]
 
+    @classmethod
+    def price_fields_for(cls, product):
+        """Price snapshot for a new line: {'unit_price', 'original_price', 'discount_percent'}.
+
+        Use it where orders are created, e.g.
+            OrderItem(order=order, product=p, product_name=p.name, ...,
+                      **OrderItem.price_fields_for(p))
+        """
+        offer = product.current_offer
+        return {
+            'unit_price': offer.sale_price if offer else product.price,
+            'original_price': product.price,
+            'discount_percent': offer.discount_percent if offer else 0,
+        }
+
     @property
     def line_total(self):
         return self.unit_price * self.quantity
 
     @property
     def commission_amount(self):
+        # Commission is taken on what the customer paid, so it already reflects any offer.
         return (self.line_total * self.commission_rate).quantize(Decimal('0.01'), ROUND_HALF_UP)
 
     @property

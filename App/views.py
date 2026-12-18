@@ -145,8 +145,36 @@ def Home(request):
 
 
 def Products(request):
-    return render(request, 'products.html', {"products": Product.objects.all()})
+    qs = Product.objects.all().prefetch_related("offers")
 
+    sort = request.GET.get("sort", "")
+    heading = "Featured Products"
+
+    if sort == "latest":
+        qs = qs.order_by("-created_at")
+        heading = "Latest Products"
+    elif sort == "price-asc":
+        qs = qs.order_by("price")
+    elif sort == "price-desc":
+        qs = qs.order_by("-price")
+    elif sort == "rating":
+        qs = qs.order_by("-rating")
+
+    return render(request, "products_page.html", {
+        "products": qs,
+        "heading": heading,
+    })
+
+
+def SaleProducts(request):
+    products = (
+        Product.objects
+        .with_offers()
+        .discounted()
+        .select_related("reserved_order")
+        .order_by("-created_at")
+    )
+    return render(request, "sale_products.html", {"products": products})
 
 def Brands(request):
     return render(request, 'brands.html', {
@@ -781,3 +809,14 @@ def MyPayments(request):
         'paid_count': paid.count(),
         'total_paid': total_paid,
     })
+
+def SaleProducts(request):
+    """Storefront page showing only products with a live offer."""
+    products = (
+        Product.objects
+        .with_offers()          # prefetches offers; now valid on Product.objects
+        .discounted()           # live offers only
+        .select_related("reserved_order")
+        .order_by("-created_at")
+    )
+    return render(request, "sale_products.html", {"products": products})

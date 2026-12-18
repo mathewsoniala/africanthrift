@@ -80,6 +80,13 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
   border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent);
 }
 
+.old-price { display: block; text-decoration: line-through; color: var(--muted); font-size: .72rem; }
+.off-chip {
+  display: inline-block; margin-left: 6px; padding: 2px 7px;
+  border-radius: 999px; font-size: .68rem; font-weight: 800;
+  background: var(--peach); border: 1px solid var(--peach-line); color: var(--danger);
+}
+
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 999px;
@@ -97,6 +104,8 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
   border: 1px solid var(--line); background: #fff;
 }
 .icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.icon-btn.tag { color: var(--accent); }
+.icon-btn.tag:hover { border-color: var(--accent); background: var(--accent-soft); }
 
 .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); font-size: .88rem; }
 .empty-state b { display: block; color: var(--text); font-size: 1rem; margin-bottom: 6px; }
@@ -192,7 +201,15 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
               {% for s in p.sizes %}<span class="size-chip">{{ s }}</span>{% endfor %}
             </div>
           </td>
-          <td>{{ p.price_label }}</td>
+          <td>
+            {% if p.discount_percent %}
+              <span class="old-price">{{ p.old_price_label }}</span>
+              <strong>{{ p.price_label }}</strong>
+              <span class="off-chip">-{{ p.discount_percent }}%</span>
+            {% else %}
+              {{ p.price_label }}
+            {% endif %}
+          </td>
           <td>
             {% if p.status == "sold" %}
               <span class="badge sold">Sold</span>
@@ -206,6 +223,11 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
           </td>
           <td>
           <div class="actions">
+            {% if p.status == "on_sale" %}
+            <a class="icon-btn tag" href="{% url 'dashboard:product_discount' p.pk %}" title="Give discount" aria-label="Give discount on {{ p.name }}">
+              <svg class="i"><use href="#i-tag"/></svg>
+            </a>
+            {% endif %}
             <a class="icon-btn" href="{% url 'dashboard:product_edit' p.pk %}" title="Edit" aria-label="Edit {{ p.name }}">
               <svg class="i"><use href="#i-wrench"/></svg>
             </a>

@@ -33,12 +33,19 @@ urlpatterns = [
              template_name="dashboard/password_reset_complete.html",
          ),
          name="password_reset_complete"),
+
     # Inventory
-    path('inventory/',                  v.Inventory,     name='inventory'),
-    path('inventory/add/',              v.ProductAdd,    name='product_add'),
-    path('inventory/<int:pk>/edit/',    v.ProductEdit,   name='product_edit'),
-    path('inventory/<int:pk>/detail/',  v.ProductDetail, name='product_detail'),
-    path('inventory/<int:pk>/delete/',  v.ProductDelete, name='product_delete'),
+    path('inventory/',                  v.Inventory,        name='inventory'),
+    path('inventory/add/',              v.ProductAdd,       name='product_add'),
+    path('inventory/<int:pk>/edit/',    v.ProductEdit,      name='product_edit'),
+    path('inventory/<int:pk>/detail/',  v.ProductDetail,    name='product_detail'),
+    path('inventory/<int:pk>/discount/', v.ProductDiscount, name='product_discount'),
+    path('inventory/<int:pk>/delete/',  v.ProductDelete,    name='product_delete'),
+
+    # On sale (offers)
+    path('on-sale/',                    v.on_sale,         name='on_sale'),
+    path('on-sale/<int:pk>/toggle/',    v.on_sale_toggle,  name='on_sale_toggle'),
+    path('on-sale/<int:pk>/delete/',    v.on_sale_delete,  name='on_sale_delete'),
 
     # Orders
     path('orders/',                     v.Orders,          name='orders'),
@@ -58,7 +65,7 @@ urlpatterns = [
     path('settings/',                   v.Settings,              name='settings'),
     path('settings/release-holds/',     v.SettingsReleaseHolds,  name='settings_release_holds'),
 
-    # Password change (under the dashboard namespace → URL becomes /dashboard/password/change/)
+    # Password change
     path('password/change/',
          auth_views.PasswordChangeView.as_view(
              template_name='dashboard/password_change.html',
@@ -71,12 +78,14 @@ urlpatterns = [
          ),
          name='password_change_done'),
 
-    path('settings/release-holds/', v.SettingsReleaseHolds, name='settings_release_holds'),
+    # Payouts
     path('payouts/',                    v.Payouts,         name='payouts'),
     path('payouts/<int:pk>/paid/',      v.PayoutMarkPaid,  name='payout_mark_paid'),
-    path('sellers/',                    v.Sellers,         name='sellers'),
-    path('sellers/<int:pk>/approve/',   v.SellerApprove,   name='seller_approve'),
-    path('sellers/<int:pk>/',          v.SellerDetail,     name='seller_detail'),
+
+    # Sellers
+    path('sellers/',                     v.Sellers,          name='sellers'),
+    path('sellers/<int:pk>/',            v.SellerDetail,     name='seller_detail'),
+    path('sellers/<int:pk>/approve/',    v.SellerApprove,    name='seller_approve'),
     path('sellers/<int:pk>/deactivate/', v.SellerDeactivate, name='seller_deactivate'),
     path('sellers/<int:pk>/activate/',   v.SellerActivate,   name='seller_activate'),
 

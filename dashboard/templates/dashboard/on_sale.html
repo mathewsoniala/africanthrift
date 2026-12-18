@@ -1,0 +1,207 @@
+{% extends "dashboard/base.html" %}
+{% block title %}On Sale{% endblock %}
+{% block heading %}On Sale{% endblock %}
+
+{% block head %}
+<style>
+  .sale-wrap { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; padding: 18px; }
+  .panel-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .field label { font-size: .8rem; color: var(--muted); }
+  .field input, .field select { width: 100%; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: .9rem; }
+  .field .err { color: var(--danger); font-size: .75rem; }
+  .field .hint { color: var(--muted); font-size: .72rem; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; font-size: .9rem; border: 0; width: 100%; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.sm { width: auto; padding: 6px 12px; font-size: .75rem; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1.5px solid var(--line); }
+  .btn.danger { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); }
+
+  .preview { display: none; align-items: baseline; gap: 10px; padding: 10px 12px; margin-bottom: 14px; border-radius: 10px; background: var(--mint); border: 1px solid var(--mint-line); }
+  .preview.show { display: flex; }
+  .preview .now { font-size: 1.15rem; font-weight: 800; }
+  .preview .was { text-decoration: line-through; color: var(--muted); font-size: .85rem; }
+  .preview .save { margin-left: auto; font-size: .78rem; font-weight: 800; color: var(--danger); }
+
+  .tbl-scroll { overflow-x: auto; }
+  table.data { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  table.data th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  table.data td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.data tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 25%, transparent); }
+
+  .shoe-cell { display: flex; align-items: center; gap: 10px; min-width: 160px; }
+  .prod-thumb { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; background: var(--accent-soft); flex: none; display: grid; place-items: center; }
+  .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .old { text-decoration: line-through; color: var(--muted); font-size: .78rem; display: block; }
+  .new { font-weight: 800; }
+  .pct { font-weight: 800; color: var(--danger); }
+
+  .badge { position: static; min-width: 0; height: auto; display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); }
+  .badge.live { background: var(--mint); border-color: var(--mint-line); }
+  .badge.scheduled { background: var(--accent-soft); border-color: var(--accent); }
+  .badge.paused, .badge.expired { background: var(--peach); border-color: var(--peach-line); }
+  :root[data-theme="dark"] .badge.live,
+  :root[data-theme="dark"] .badge.scheduled,
+  :root[data-theme="dark"] .badge.paused,
+  :root[data-theme="dark"] .badge.expired { color: var(--text) !important; }
+
+  .actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+  .notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: var(--peach); border: 1px solid var(--peach-line); font-size: .82rem; }
+  .msgs { margin: 12px 16px 0; display: grid; gap: 8px; }
+  .msgs li { background: var(--mint); border: 1px solid var(--mint-line); border-radius: 10px; padding: 10px 14px; font-size: .85rem; }
+  .msgs li.error { background: var(--peach); border-color: var(--peach-line); }
+
+  @media (max-width: 960px) { .sale-wrap { grid-template-columns: minmax(0, 1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if messages %}
+<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="sale-wrap">
+  <!-- Create offer -->
+  <section class="panel">
+    <h2 class="panel-title"><svg class="i"><use href="#i-tag"/></svg>New offer</h2>
+
+    {% if not available_count %}
+      <p class="notice">There are no available shoes to put on offer. Add shoes in Inventory, or pause or delete an existing offer to free one up.</p>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <p class="err" style="color:var(--danger);margin-bottom:10px">{{ form.non_field_errors|join:" " }}</p>
+      {% endif %}
+
+      <div class="field">
+        <label for="{{ form.product.id_for_label }}">Shoe</label>
+        {{ form.product }}
+        {% for e in form.product.errors %}<span class="err">{{ e }}</span>{% endfor %}
+        <span class="hint">Only shoes that are available and not already on offer are listed.</span>
+      </div>
+
+      <div class="field">
+        <label for="{{ form.discount_percent.id_for_label }}">Discount (%)</label>
+        {{ form.discount_percent }}
+        {% for e in form.discount_percent.errors %}<span class="err">{{ e }}</span>{% endfor %}
+      </div>
+
+      <div class="preview" id="price-preview" aria-live="polite">
+        <span class="now" id="pv-now"></span>
+        <span class="was" id="pv-was"></span>
+        <span class="save" id="pv-save"></span>
+      </div>
+
+      <div class="field">
+        <label for="{{ form.starts_at.id_for_label }}">Starts</label>
+        {{ form.starts_at }}
+        {% for e in form.starts_at.errors %}<span class="err">{{ e }}</span>{% endfor %}
+      </div>
+
+      <div class="field">
+        <label for="{{ form.ends_at.id_for_label }}">Ends (optional)</label>
+        {{ form.ends_at }}
+        {% for e in form.ends_at.errors %}<span class="err">{{ e }}</span>{% endfor %}
+        <span class="hint">Leave empty to run until you pause or delete it.</span>
+      </div>
+
+      <button type="submit" class="btn" {% if not available_count %}disabled title="No available shoes to put on offer"{% endif %}>
+        <svg class="i"><use href="#i-plus"/></svg>Create offer
+      </button>
+    </form>
+  </section>
+
+  <!-- Offers list -->
+  <section class="panel">
+    <h2 class="panel-title">
+      <svg class="i"><use href="#i-tag"/></svg>Offers
+      <small style="margin-left:auto;font-weight:600;color:var(--muted)">{{ live_count }} live</small>
+    </h2>
+
+    {% if offers %}
+    <div class="tbl-scroll">
+      <table class="data">
+        <thead>
+          <tr><th>Shoe</th><th>Price</th><th>Off</th><th>Runs</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for o in offers %}
+          <tr>
+            <td>
+              <div class="shoe-cell">
+                <span class="prod-thumb">
+                  {% if o.product.image %}<img src="{{ o.product.image.url }}" alt="">{% else %}<svg class="i"><use href="#i-box"/></svg>{% endif %}
+                </span>
+                <strong>{{ o.product.name }}</strong>
+              </div>
+            </td>
+            <td>
+              <span class="old">KSh {{ o.product.price|floatformat:"0g" }}</span>
+              <span class="new">KSh {{ o.sale_price|floatformat:"0g" }}</span>
+            </td>
+            <td><span class="pct">-{{ o.discount_percent }}%</span></td>
+            <td style="white-space:nowrap;font-size:.8rem">
+              {{ o.starts_at|date:"d M, H:i" }}<br>
+              <span style="color:var(--muted)">{% if o.ends_at %}to {{ o.ends_at|date:"d M, H:i" }}{% else %}no end date{% endif %}</span>
+            </td>
+            <td><span class="badge {{ o.state }}">{{ o.state|capfirst }}</span></td>
+            <td>
+              <div class="actions">
+                <form method="post" action="{% url 'dashboard:on_sale_toggle' o.pk %}">
+                  {% csrf_token %}
+                  <button class="btn sm ghost" type="submit">{% if o.is_active %}Pause{% else %}Resume{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'dashboard:on_sale_delete' o.pk %}"
+                      onsubmit="return confirm('Remove this offer?');">
+                  {% csrf_token %}
+                  <button class="btn sm danger" type="submit" aria-label="Delete offer"><svg class="i"><use href="#i-trash"/></svg></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="empty">No offers yet. Pick a shoe on the left to create your first one.</p>
+    {% endif %}
+  </section>
+</div>
+
+{{ prices|json_script:"product-prices" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var select = document.getElementById("{{ form.product.id_for_label }}");
+    var pct = document.getElementById("{{ form.discount_percent.id_for_label }}");
+    var box = document.getElementById("price-preview");
+    if (!select || !pct || !box) return;
+
+    var prices = JSON.parse(document.getElementById("product-prices").textContent);
+    var nf = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 });
+
+    function update() {
+      var price = Number(prices[select.value]);
+      var d = Number(pct.value);
+      if (!price || !d || d < 1 || d > 90) { box.classList.remove("show"); return; }
+      var sale = Math.max(Math.round(price * (100 - d) / 100), 1);
+      document.getElementById("pv-now").textContent = "KSh " + nf.format(sale);
+      document.getElementById("pv-was").textContent = "KSh " + nf.format(price);
+      document.getElementById("pv-save").textContent = "Save KSh " + nf.format(price - sale);
+      box.classList.add("show");
+    }
+
+    select.addEventListener("change", update);
+    pct.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

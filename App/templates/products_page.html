@@ -1,0 +1,8 @@
+{% extends "navbar.html" %}
+{% load static %}
+
+{% block title %}{{ heading|default:"Products" }}{% endblock %}
+
+{% block body %}
+    {% include "Partials/products.html" with heading=heading empty_title="No products available yet" empty_text="New shoes will appear here soon." %}
+{% endblock %}
