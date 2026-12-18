@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import PasswordResetForm
 
 from App.models import Brand, Category, Product, StoreSettings
 
@@ -162,3 +163,12 @@ class CategoryForm(forms.ModelForm):
                 f"Slug “{slug}” is already used by another category."
             )
         return slug
+
+
+class AdminPasswordResetForm(PasswordResetForm):
+    """Same as Django's PasswordResetForm — just a named subclass for clarity.
+
+    Django's default get_users already filters to is_active=True AND
+    has_usable_password=True, which is what we want for admins.
+    """
+    pass

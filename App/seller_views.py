@@ -19,6 +19,8 @@ from .models import OrderItem, Payout, Product, get_store_settings
 
 from django.shortcuts import get_object_or_404
 from dashboard.forms import ProductForm
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import PasswordResetForm
 
 
 from django.contrib.auth import views as auth_views
@@ -319,17 +321,33 @@ def SellerProductRestore(request, pk):
     return redirect("seller:products")
 
 
+# ---------------------------------------------------------------------
+# Password reset (link emailed by SMTP, the link works via PasswordResetConfirmView)
+# ---------------------------------------------------------------------
+class SellerPasswordResetForm(PasswordResetForm):
+    """
+    Same as Django's PasswordResetForm, but includes users whose password
+    is unusable (created without a password). Sellers are often approved
+    with a random/temporary password that is never actually set, so
+    has_usable_password() can be False.
+    """
+    def get_users(self, email):
+        User = get_user_model()
+        return User.objects.filter(email__iexact=email, is_active=True)
+
+
 class SellerPasswordResetView(auth_views.PasswordResetView):
-    """Same as Django's PasswordResetView but passes store_name to the email template."""
     template_name = "seller/password_reset_form.html"
     email_template_name = "seller/password_reset_email.html"
     subject_template_name = "seller/password_reset_subject.txt"
     success_url = reverse_lazy("seller:password_reset_done")
+    form_class = SellerPasswordResetForm           # ← key line
 
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs["extra_email_context"] = {
-            "store_name": get_store_settings().store_name,
-        }
-        return kwargs
+    @property
+    def extra_email_context(self):
+        return {"store_name": get_store_settings().store_name}
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["store_name"] = get_store_settings().store_name
+        return context

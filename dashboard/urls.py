@@ -1,16 +1,38 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
+from django.urls import reverse_lazy
 
 from . import views as v
 
 app_name = 'dashboard'
 
 urlpatterns = [
+
     # Home & auth
     path('', v.Dashboard, name='home'),
     path('login/', v.AdminLoginView.as_view(), name='login'),
     path('logout/', v.admin_logout, name='logout'),
 
+    # Password reset (public)
+    path("password-reset/",
+         v.AdminPasswordResetView.as_view(),
+         name="password_reset"),
+    path("password-reset/done/",
+         auth_views.PasswordResetDoneView.as_view(
+             template_name="dashboard/password_reset_done.html",
+         ),
+         name="password_reset_done"),
+    path("reset/<uidb64>/<token>/",
+         auth_views.PasswordResetConfirmView.as_view(
+             template_name="dashboard/password_reset_confirm.html",
+             success_url=reverse_lazy("dashboard:password_reset_complete"),
+         ),
+         name="password_reset_confirm"),
+    path("reset/done/",
+         auth_views.PasswordResetCompleteView.as_view(
+             template_name="dashboard/password_reset_complete.html",
+         ),
+         name="password_reset_complete"),
     # Inventory
     path('inventory/',                  v.Inventory,     name='inventory'),
     path('inventory/add/',              v.ProductAdd,    name='product_add'),

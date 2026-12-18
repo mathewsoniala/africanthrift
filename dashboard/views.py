@@ -25,7 +25,9 @@ from App.models import (Order, OrderItem, Payout, Product, SETTINGS_CACHE_KEY,
 from App.views import CUSTOMER_CARE_FAQS, SIZE_GUIDE, STORE_NAME
 
 from . import stats
-from .forms import AdminAuthenticationForm, ProductForm, StoreSettingsForm, BrandForm, CategoryForm
+from .forms import AdminAuthenticationForm, ProductForm, StoreSettingsForm, BrandForm, CategoryForm,  AdminPasswordResetForm
+from django.contrib.auth import views as auth_views
+from django.urls import reverse_lazy
 
 
 
@@ -1035,3 +1037,20 @@ def CategoryDelete(request, pk):
     cat.delete()                     # soft delete
     messages.success(request, f"Category “{name}” removed.")
     return redirect("dashboard:categories")
+
+# ---------- Password reset (admins) ----------
+class AdminPasswordResetView(auth_views.PasswordResetView):
+    template_name       = "dashboard/password_reset_form.html"
+    email_template_name = "dashboard/password_reset_email.html"
+    subject_template_name = "dashboard/password_reset_subject.txt"
+    form_class          = AdminPasswordResetForm
+    success_url         = reverse_lazy("dashboard:password_reset_done")
+
+    @property
+    def extra_email_context(self):
+        return {"store_name": STORE_NAME}
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["store_name"] = STORE_NAME
+        return context

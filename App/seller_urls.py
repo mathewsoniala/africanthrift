@@ -1,6 +1,6 @@
+from django.urls import path
 from django.contrib.auth import views as auth_views
-from django.urls import path, reverse_lazy
-
+from django.urls import reverse_lazy
 from . import seller_views as sv
 
 app_name = "seller"
@@ -9,7 +9,7 @@ urlpatterns = [
     path("signin/",   sv.SellerSignin,  name="signin"),
     path("signout/",  sv.SellerSignout, name="signout"),
 
-    # Password reset (public)
+    # Password reset
     path("password-reset/",
          sv.SellerPasswordResetView.as_view(),
          name="password_reset"),
@@ -30,7 +30,6 @@ urlpatterns = [
          ),
          name="password_reset_complete"),
 
-    # Authenticated pages
     path("",                          sv.SellerHome,          name="home"),
     path("products/",                 sv.SellerProducts,      name="products"),
     path("products/add/",             sv.SellerProductAdd,    name="product_add"),

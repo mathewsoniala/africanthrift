@@ -77,7 +77,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
 ]
 
-SITE_ID = 2
+SITE_ID = 3
 
 ROOT_URLCONF = 'EliteHockey.urls'
 
