@@ -28,7 +28,7 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').strip().lower() == 'true'
 
 # e.g. DJANGO_ALLOWED_HOSTS=shop.example.com,www.shop.example.com
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost'] + env_list('DJANGO_ALLOWED_HOSTS')
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'elitehockey.onrender.com'] + env_list('DJANGO_ALLOWED_HOSTS')
 # e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://shop.example.com
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
