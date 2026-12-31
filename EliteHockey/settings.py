@@ -68,6 +68,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serves your CSS, JS and icons in production (pip install whitenoise)
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -186,12 +188,48 @@ USE_TZ = True                    # the database still stores UTC
 
 
 # ---------- Files ----------
+# Static files: your own CSS, JS and icons. WhiteNoise serves them in production.
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'      # filled by: python manage.py collectstatic
 
-# Uploaded files (product images, avatars)
+# Uploaded files (product images, avatars, brand logos, category images).
+# MEDIA_ROOT is only used when no cloud bucket is configured (local development).
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+STORAGES = {
+    # Uploads stay on the local disk unless a bucket is set below
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG
+            else 'whitenoise.storage.CompressedStaticFilesStorage'
+        ),
+    },
+}
+
+# Cloud storage for uploads (Cloudflare R2, Amazon S3 or any S3-compatible service).
+# Set AWS_STORAGE_BUCKET_NAME in .env and uploaded images are stored there instead of
+# on the server's disk, so they survive redeploys and restarts.
+# Needs: pip install django-storages boto3
+if os.environ.get('AWS_STORAGE_BUCKET_NAME'):
+    STORAGES['default'] = {'BACKEND': 'storages.backends.s3.S3Storage'}
+
+    AWS_ACCESS_KEY_ID = os.environ['AWS_ACCESS_KEY_ID']
+    AWS_SECRET_ACCESS_KEY = os.environ['AWS_SECRET_ACCESS_KEY']
+    AWS_STORAGE_BUCKET_NAME = os.environ['AWS_STORAGE_BUCKET_NAME']
+    # R2 only, e.g. https://<account-id>.r2.cloudflarestorage.com (leave empty for plain S3)
+    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL') or None
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'auto')   # S3 example: eu-west-1
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    # Public address browsers use to load the images, e.g. media.yourdomain.com
+    # or <bucket>.<id>.r2.dev, with no https:// in front
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN') or None
+
+    AWS_QUERYSTRING_AUTH = False      # plain permanent URLs, no expiring signatures
+    AWS_S3_FILE_OVERWRITE = False     # two uploads named shoe.jpg never replace each other
+    AWS_DEFAULT_ACL = None            # R2 does not support ACLs
+    AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'public, max-age=31536000'}
 
 
 # ---------- Email ----------
