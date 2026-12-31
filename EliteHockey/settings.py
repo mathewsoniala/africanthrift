@@ -229,7 +229,7 @@ if os.environ.get('AWS_STORAGE_BUCKET_NAME'):
     AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'auto')
     AWS_S3_SIGNATURE_VERSION = 's3v4'
     AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN') or None
-    AWS_S3_ADDRESSING_STYLE = 'path'
+    AWS_S3_ADDRESSING_STYLE = 'virtual'
 
     AWS_QUERYSTRING_AUTH = False
     AWS_S3_FILE_OVERWRITE = False
