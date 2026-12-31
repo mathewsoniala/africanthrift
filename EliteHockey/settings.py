@@ -32,6 +32,12 @@ ALLOWED_HOSTS = ['127.0.0.1', 'localhost'] + env_list('DJANGO_ALLOWED_HOSTS')
 # e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://shop.example.com
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
+# Render sets this variable to your service's onrender.com address
+RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_HOST}')
+
 if DEBUG:
     NGROK_DOMAINS = ['ngrok-free.dev', 'ngrok-free.app', 'ngrok.app']
     ALLOWED_HOSTS += [f'.{d}' for d in NGROK_DOMAINS]
@@ -79,7 +85,9 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
 ]
 
-SITE_ID = 3
+# A new database only has Site 1. Set DJANGO_SITE_ID=3 in your local .env
+# if your local database uses Site 3.
+SITE_ID = int(os.environ.get('DJANGO_SITE_ID', '1'))
 
 ROOT_URLCONF = 'EliteHockey.urls'
 
@@ -102,9 +110,16 @@ WSGI_APPLICATION = 'EliteHockey.wsgi.application'
 
 
 # ---------- Database ----------
-# Set DB_NAME in .env to use PostgreSQL (pip install "psycopg[binary]").
-# Without it, you get SQLite, which is for development only.
-if os.environ.get('DB_NAME'):
+# DATABASE_URL (most hosts) comes first, then DB_NAME and friends.
+# Without either you get SQLite, which is for development only.
+# PostgreSQL needs: pip install "psycopg[binary]" dj-database-url
+if os.environ.get('DATABASE_URL'):
+    import dj_database_url
+
+    DATABASES = {
+        'default': dj_database_url.config(conn_max_age=60, conn_health_checks=True)
+    }
+elif os.environ.get('DB_NAME'):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',

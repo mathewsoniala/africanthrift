@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import include, path
 from django.views.generic import RedirectView
 
@@ -11,6 +12,7 @@ from App import views
 urlpatterns = [
     # One sign-in and one sign-up page. These must come before the allauth include,
     # whose own forms would create accounts without a first and last name.
+    path("health/", lambda request: HttpResponse("ok")),
     path('accounts/login/', RedirectView.as_view(pattern_name='signin', query_string=True)),
     path('accounts/signup/', RedirectView.as_view(pattern_name='signup', query_string=True)),
     path('accounts/', include('allauth.urls')),          # Google sign-in, password reset
