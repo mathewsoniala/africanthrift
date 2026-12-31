@@ -24,38 +24,59 @@ def env_list(name):
 # No default on purpose: the site must not start with a missing or public key
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
-# Off unless .env says otherwise. Debug pages show your code and settings to visitors.
+# Off unless .env says otherwise.
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').strip().lower() == 'true'
 
-# e.g. DJANGO_ALLOWED_HOSTS=shop.example.com,www.shop.example.com
+# Base hosts
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'elitehockey.onrender.com'] + env_list('DJANGO_ALLOWED_HOSTS')
-# e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://shop.example.com
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-# Railway sets RAILWAY_PUBLIC_DOMAIN once the service has a public domain
+# Ensure the known Render domain is always trusted for both host + CSRF
+RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_HOST:
+    if RENDER_HOST not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(RENDER_HOST)
+    csrf_origin = f'https://{RENDER_HOST}'
+    if csrf_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(csrf_origin)
+
+# Also add hardcoded elitehockey.onrender.com CSRF origin as a safety net
+for _host in ('elitehockey.onrender.com',):
+    _origin = f'https://{_host}'
+    if _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
+    if _origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_origin)
+
+# Railway compatibility (kept in case you move back)
 RAILWAY_HOST = os.environ.get('RAILWAY_PUBLIC_DOMAIN')
 if RAILWAY_HOST:
-    # The second host is the one Railway's health check uses
     ALLOWED_HOSTS += [RAILWAY_HOST, 'healthcheck.railway.app']
-    CSRF_TRUSTED_ORIGINS.append(f'https://{RAILWAY_HOST}')
+    _railway_origin = f'https://{RAILWAY_HOST}'
+    if _railway_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_railway_origin)
 
 if DEBUG:
     NGROK_DOMAINS = ['ngrok-free.dev', 'ngrok-free.app', 'ngrok.app']
     ALLOWED_HOSTS += [f'.{d}' for d in NGROK_DOMAINS]
     CSRF_TRUSTED_ORIGINS += [f'https://*.{d}' for d in NGROK_DOMAINS]
 
-# ngrok and most hosts end HTTPS in front of Django and say so in this header.
-# Only keep it if a proxy you trust sets (and overwrites) the header.
+# Reverse proxies (Render, Railway, ngrok) terminate HTTPS and forward
+# X-Forwarded-Proto: https. This tells Django the request was HTTPS.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
-    # The health check arrives over plain HTTP and needs a 200, not a redirect
+    # Health check must not redirect
     SECURE_REDIRECT_EXEMPT = [r'^health/$']
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # One hour to start with. Raise it (e.g. 31536000) once HTTPS is proven to work.
     SECURE_HSTS_SECONDS = 3600
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
 
 
 # ---------- Applications ----------
@@ -77,7 +98,6 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    # Serves your CSS, JS and icons in production (pip install whitenoise)
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -88,8 +108,6 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
 ]
 
-# A new database only has Site 1. Set DJANGO_SITE_ID=3 in your local .env
-# if your local database uses Site 3.
 SITE_ID = int(os.environ.get('DJANGO_SITE_ID', '1'))
 
 ROOT_URLCONF = 'EliteHockey.urls'
@@ -113,9 +131,6 @@ WSGI_APPLICATION = 'EliteHockey.wsgi.application'
 
 
 # ---------- Database ----------
-# DATABASE_URL (most hosts) comes first, then DB_NAME and friends.
-# Without either you get SQLite, which is for development only.
-# PostgreSQL needs: pip install "psycopg[binary]" dj-database-url
 if os.environ.get('DATABASE_URL'):
     import dj_database_url
 
@@ -145,8 +160,6 @@ else:
 
 
 # ---------- Cache (M-Pesa token and prompt cooldown) ----------
-# The default in-memory cache is separate for every server process, so production
-# needs a shared one: set REDIS_URL=redis://127.0.0.1:6379/1 (pip install redis)
 if os.environ.get('REDIS_URL'):
     CACHES = {
         'default': {
@@ -178,10 +191,8 @@ LOGOUT_REDIRECT_URL = '/'
 # ---------- allauth ----------
 ACCOUNT_LOGIN_METHODS = {'username', 'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
-# Set to 'mandatory' once real email sending works (see Email below)
 ACCOUNT_EMAIL_VERIFICATION = os.environ.get('ACCOUNT_EMAIL_VERIFICATION', 'none')
 
-# Skip allauth's extra "Continue" page when the Google button is a plain link
 SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
 
@@ -200,23 +211,19 @@ SOCIALACCOUNT_PROVIDERS = {
 
 # ---------- Language and time ----------
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'Africa/Nairobi'     # receipts and the admin show Kenyan time
+TIME_ZONE = 'Africa/Nairobi'
 USE_I18N = True
-USE_TZ = True                    # the database still stores UTC
+USE_TZ = True
 
 
 # ---------- Files ----------
-# Static files: your own CSS, JS and icons. WhiteNoise serves them in production.
-STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'      # filled by: python manage.py collectstatic
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Uploaded files (product images, avatars, brand logos, category images).
-# MEDIA_ROOT is only used when no cloud bucket is configured (local development).
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 STORAGES = {
-    # Uploads stay on the local disk unless a bucket is set below
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {
         'BACKEND': (
@@ -226,54 +233,40 @@ STORAGES = {
     },
 }
 
-# Cloud storage for uploads (Cloudflare R2, Amazon S3 or any S3-compatible service).
-# Set AWS_STORAGE_BUCKET_NAME in .env and uploaded images are stored there instead of
-# on the server's disk, so they survive redeploys and restarts.
-# Needs: pip install django-storages boto3
+# Cloud storage for uploads (Cloudflare R2 / S3-compatible)
 if os.environ.get('AWS_STORAGE_BUCKET_NAME'):
     STORAGES['default'] = {'BACKEND': 'storages.backends.s3.S3Storage'}
 
     AWS_ACCESS_KEY_ID = os.environ['AWS_ACCESS_KEY_ID']
     AWS_SECRET_ACCESS_KEY = os.environ['AWS_SECRET_ACCESS_KEY']
     AWS_STORAGE_BUCKET_NAME = os.environ['AWS_STORAGE_BUCKET_NAME']
-    # R2 only, e.g. https://<account-id>.r2.cloudflarestorage.com (leave empty for plain S3)
     AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL') or None
-    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'auto')   # S3 example: eu-west-1
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'auto')
     AWS_S3_SIGNATURE_VERSION = 's3v4'
-    # Public address browsers use to load the images, e.g. media.yourdomain.com
-    # or <bucket>.<id>.r2.dev, with no https:// in front
     AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN') or None
 
-    AWS_QUERYSTRING_AUTH = False      # plain permanent URLs, no expiring signatures
-    AWS_S3_FILE_OVERWRITE = False     # two uploads named shoe.jpg never replace each other
-    AWS_DEFAULT_ACL = None            # R2 does not support ACLs
+    AWS_QUERYSTRING_AUTH = False
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
     AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'public, max-age=31536000'}
 
 
 # ---------- Email ----------
-# Prints to the console until EMAIL_HOST is set in .env
-if os.environ.get('EMAIL_HOST'):
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-            'OPTIONS': {
-                'host': os.environ['EMAIL_HOST'],
-                'port': int(os.environ.get('EMAIL_PORT', '587')),
-                'username': os.environ.get('EMAIL_USER', ''),
-                'password': os.environ.get('EMAIL_PASSWORD', ''),
-                'use_tls': True,
-            },
-        },
-    }
-else:
-    MAILERS = {
-        'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'},
-    }
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend'
+    if os.environ.get('EMAIL_HOST')
+    else 'django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'webmaster@localhost')
 
 
 # ---------- Logging ----------
-# Payment problems ("paid twice", amount mismatch) must be visible
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -286,14 +279,13 @@ LOGGING = {
 
 # ---------- M-Pesa (Daraja) ----------
 MPESA = {
-    'ENV': os.environ.get('MPESA_ENV', 'sandbox'),            # 'sandbox' or 'production'
+    'ENV': os.environ.get('MPESA_ENV', 'sandbox'),
     'CONSUMER_KEY': os.environ.get('MPESA_CONSUMER_KEY', ''),
     'CONSUMER_SECRET': os.environ.get('MPESA_CONSUMER_SECRET', ''),
     'SHORTCODE': os.environ.get('MPESA_SHORTCODE', ''),
     'PASSKEY': os.environ.get('MPESA_PASSKEY', ''),
     'CALLBACK_URL': os.environ.get('MPESA_CALLBACK_URL', ''),
     'CALLBACK_SECRET': os.environ.get('MPESA_CALLBACK_SECRET', ''),
-    # Till numbers need both of these; Paybill can leave them empty
     'TRANSACTION_TYPE': os.environ.get('MPESA_TRANSACTION_TYPE', ''),
     'PARTYB': os.environ.get('MPESA_PARTYB', ''),
 }
