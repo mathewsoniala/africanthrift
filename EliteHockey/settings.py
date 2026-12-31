@@ -1,17 +1,11 @@
 """
 Django settings for EliteHockey project.
-
-Secrets and per-machine values come from .env (never commit that file).
-
-https://docs.djangoproject.com/en/6.1/ref/settings/
-https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 """
 
 import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
@@ -21,17 +15,13 @@ def env_list(name):
 
 
 # ---------- Core security ----------
-# No default on purpose: the site must not start with a missing or public key
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
-# Off unless .env says otherwise.
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').strip().lower() == 'true'
 
-# Base hosts
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'elitehockey.onrender.com'] + env_list('DJANGO_ALLOWED_HOSTS')
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-# Ensure the known Render domain is always trusted for both host + CSRF
 RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if RENDER_HOST:
     if RENDER_HOST not in ALLOWED_HOSTS:
@@ -40,7 +30,6 @@ if RENDER_HOST:
     if csrf_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(csrf_origin)
 
-# Also add hardcoded elitehockey.onrender.com CSRF origin as a safety net
 for _host in ('elitehockey.onrender.com',):
     _origin = f'https://{_host}'
     if _host not in ALLOWED_HOSTS:
@@ -48,7 +37,6 @@ for _host in ('elitehockey.onrender.com',):
     if _origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(_origin)
 
-# Railway compatibility (kept in case you move back)
 RAILWAY_HOST = os.environ.get('RAILWAY_PUBLIC_DOMAIN')
 if RAILWAY_HOST:
     ALLOWED_HOSTS += [RAILWAY_HOST, 'healthcheck.railway.app']
@@ -61,13 +49,10 @@ if DEBUG:
     ALLOWED_HOSTS += [f'.{d}' for d in NGROK_DOMAINS]
     CSRF_TRUSTED_ORIGINS += [f'https://*.{d}' for d in NGROK_DOMAINS]
 
-# Reverse proxies (Render, Railway, ngrok) terminate HTTPS and forward
-# X-Forwarded-Proto: https. This tells Django the request was HTTPS.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
-    # Health check must not redirect
     SECURE_REDIRECT_EXEMPT = [r'^health/$']
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
@@ -109,13 +94,16 @@ MIDDLEWARE = [
 ]
 
 SITE_ID = int(os.environ.get('DJANGO_SITE_ID', '1'))
-
 ROOT_URLCONF = 'EliteHockey.urls'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [
+            BASE_DIR / 'templates',
+            BASE_DIR / 'App' / 'templates',
+            BASE_DIR / 'dashboard' / 'templates',
+        ],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -133,7 +121,6 @@ WSGI_APPLICATION = 'EliteHockey.wsgi.application'
 # ---------- Database ----------
 if os.environ.get('DATABASE_URL'):
     import dj_database_url
-
     DATABASES = {
         'default': dj_database_url.config(conn_max_age=60, conn_health_checks=True)
     }
@@ -159,7 +146,7 @@ else:
     }
 
 
-# ---------- Cache (M-Pesa token and prompt cooldown) ----------
+# ---------- Cache ----------
 if os.environ.get('REDIS_URL'):
     CACHES = {
         'default': {
@@ -171,7 +158,6 @@ if os.environ.get('REDIS_URL'):
 
 # ---------- Sign in ----------
 AUTH_USER_MODEL = 'App.User'
-
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'allauth.account.auth_backends.AuthenticationBackend',
@@ -188,7 +174,6 @@ LOGIN_URL = 'signin'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
 
-# ---------- allauth ----------
 ACCOUNT_LOGIN_METHODS = {'username', 'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 ACCOUNT_EMAIL_VERIFICATION = os.environ.get('ACCOUNT_EMAIL_VERIFICATION', 'none')
