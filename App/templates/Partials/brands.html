@@ -11,7 +11,6 @@
         font-family: system-ui, sans-serif;
     }
 
-    /* Heading row: "TOP BRANDS" left, link right */
     .brands-head {
         display: flex;
         justify-content: space-between;
@@ -38,7 +37,6 @@
     }
     .brands-viewall:hover { color: #22b14c; text-decoration: underline; }
 
-    /* Scrolling strip */
     .brands-wrap { position: relative; }
 
     .brands-scroller {
@@ -56,11 +54,6 @@
         outline-offset: 2px;
     }
 
-    /* Each brand cell:
-       - Desktop: ~7 per row
-       - Tablet: ~4 per row
-       - Phone: ~3 per row
-       Never narrower than 96px so it doesn't collapse into nothing. */
     .brand-item {
         position: relative;
         flex: 0 0 calc(100% / 7);
@@ -118,7 +111,12 @@
         line-height: 1.2;
     }
 
-    /* Round arrow buttons — hidden on touch/phones since users swipe */
+    /* Force hidden to actually hide, even if Bootstrap or another rule sets display */
+    .brand-name[hidden],
+    .brand-item img[hidden] {
+        display: none !important;
+    }
+
     .brands-nav {
         position: absolute;
         top: 50%;
@@ -142,7 +140,6 @@
     .brands-nav.prev { left: -4px; }
     .brands-nav.next { right: -4px; }
 
-    /* ---------- Responsive ---------- */
     @media (max-width: 992px) {
         .brand-item {
             flex: 0 0 calc(100% / 5);
@@ -179,7 +176,6 @@
         .brand-item img { height: 36px; max-width: 88px; }
         .brand-name { font-size: 0.78rem; }
 
-        /* Hide arrows on phone — swipe is natural */
         .brands-nav { display: none; }
     }
 
@@ -215,7 +211,7 @@
                    {% if active_brand and active_brand.pk == b.pk %} aria-current="true" {% endif %}>
                     {% if b.logo %}
                     <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="130" height="48" loading="lazy"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                         onerror="this.style.display='none'; this.nextElementSibling.hidden=false;">
                     <span class="brand-name" hidden>{{ b.name }}</span>
                     {% else %}
                     <span class="brand-name">{{ b.name }}</span>
@@ -239,7 +235,6 @@
         var prev = document.getElementById('brandsPrev');
         var next = document.getElementById('brandsNext');
 
-        // Bail out if elements don't exist
         if (!scroller || !prev || !next) return;
 
         function update() {
