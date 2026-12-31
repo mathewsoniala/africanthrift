@@ -5,7 +5,7 @@
         background: #111;
         color: #fff;
         margin-top: 3rem;
-        padding: 3rem 1rem 1.5rem;
+        padding: 2.5rem 1rem 1.25rem;
         font-family: system-ui, sans-serif;
     }
     .footer-inner {
@@ -21,19 +21,19 @@
         font-size: 1.4rem;
         font-weight: 800;
         letter-spacing: 0.02em;
-        margin: 0 0 0.75rem;
+        margin: 0.75rem 0;
     }
-
     .footer-logo span { color: #c6f21b; }
+
     .footer-about {
         font-size: 0.85rem;
         line-height: 1.6;
         color: #b5b5b5;
         margin: 0 0 1.25rem;
-        max-width: 240px;
+        max-width: 260px;
     }
 
-    .socials { display: flex; gap: 0.6rem; }
+    .socials { display: flex; gap: 0.6rem; flex-wrap: wrap; }
     .socials a {
         width: 34px; height: 34px;
         display: flex; align-items: center; justify-content: center;
@@ -51,7 +51,7 @@
 
     /* link columns */
     .footer-col h5 {
-        margin: 0 0 1rem;
+        margin: 0 0 0.9rem;
         font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.1em;
@@ -63,7 +63,7 @@
         margin: 0;
         padding: 0;
     }
-    .footer-col li { margin-bottom: 0.65rem; }
+    .footer-col li { margin-bottom: 0.6rem; }
     .footer-col a {
         font-size: 0.85rem;
         color: #b5b5b5;
@@ -71,6 +71,14 @@
         transition: color .2s;
     }
     .footer-col a:hover { color: #c6f21b; }
+
+    /* Fix: your Shop column uses Bootstrap .nav-link which adds heavy padding */
+    .footer-col .nav-link {
+        padding: 0 !important;
+        font-size: 0.85rem;
+        color: #b5b5b5;
+    }
+    .footer-col .nav-link:hover { color: #c6f21b; }
 
     /* newsletter */
     .newsletter p {
@@ -86,12 +94,14 @@
         border: 1px solid #2a2a2a;
         border-radius: 10px;
         overflow: hidden;
+        width: 100%;
+        max-width: 100%;
     }
     .newsletter-form:focus-within { border-color: #c6f21b; }
     .newsletter-form input {
         flex: 1;
         min-width: 0;
-        padding: 0.8rem 1rem;
+        padding: 0.8rem 0.9rem;
         background: transparent;
         border: 0;
         outline: 0;
@@ -101,6 +111,7 @@
     .newsletter-form input::placeholder { color: #777; }
     .newsletter-form button {
         width: 46px;
+        flex-shrink: 0;
         border: 0;
         background: #c6f21b;
         color: #111;
@@ -125,13 +136,56 @@
         gap: 0.5rem;
     }
 
+    /* ---------- Responsive ---------- */
     @media (max-width: 992px) {
-        .footer-inner { grid-template-columns: repeat(3, 1fr); }
-        .footer-brand, .newsletter { grid-column: 1 / -1; }
-        .footer-about, .newsletter-form { max-width: 420px; }
+        .footer-inner {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+        .footer-brand,
+        .newsletter {
+            grid-column: 1 / -1;
+        }
+        .footer-about { max-width: 420px; }
+        .newsletter-form { max-width: 420px; }
     }
-    @media (max-width: 520px) {
-        .footer-inner { grid-template-columns: repeat(2, 1fr); }
+
+    @media (max-width: 640px) {
+        .footer { padding: 2rem 1rem 1rem; }
+        .footer-inner {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem 1rem;
+        }
+        .footer-brand,
+        .newsletter {
+            grid-column: 1 / -1;
+        }
+        .footer-brand { text-align: center; }
+        .footer-brand img { margin: 0 auto; }
+        .footer-logo { font-size: 1.25rem; }
+        .footer-about {
+            max-width: none;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .socials { justify-content: center; }
+        .newsletter p { text-align: center; }
+        .newsletter-form {
+            max-width: none;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .footer-bottom {
+            flex-direction: column;
+            text-align: center;
+            gap: 0.35rem;
+            margin-top: 1.75rem;
+        }
+    }
+
+    @media (max-width: 360px) {
+        .footer-inner { grid-template-columns: 1fr; }
+        .footer-col h5 { margin-bottom: 0.6rem; }
     }
 </style>
 
@@ -142,8 +196,8 @@
     <div class="footer-brand">
       <div>
         <img src="{% static 'images/img-1.png' %}" alt="African Thrift logo"
-       class="rounded-circle" width="60" height="60"
-       style="object-fit: cover;">
+             class="rounded-circle" width="60" height="60"
+             style="object-fit: cover;">
       </div>
       <h3 class="footer-logo">AFRICAN<span> THRIFT</span></h3>
       <p class="footer-about">
@@ -178,37 +232,37 @@
     <div class="footer-col">
       <h5>Shop</h5>
       <ul>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home'%}#products">Shop All</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home'%}#products">Apparel</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home'%}#brands">Brands</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home'%}#new-arrivals">New Drops</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'home'%}#categories">Equipments</a></li>
+        <li><a href="{% url 'home' %}#products">Shop All</a></li>
+        <li><a href="{% url 'home' %}#products">Apparel</a></li>
+        <li><a href="{% url 'home' %}#brands">Brands</a></li>
+        <li><a href="{% url 'home' %}#new-arrivals">New Drops</a></li>
+        <li><a href="{% url 'home' %}#categories">Equipments</a></li>
       </ul>
     </div>
 
     <!-- Customer Care -->
     <div class="footer-col">
-     <h5>Customer Care</h5>
-        <ul>
-          <li><a href="{% url 'customer_care' %}#contact">Contact Us</a></li>
-          <li><a href="{% url 'customer_care' %}#shipping">Shipping Info</a></li>
-          <li><a href="{% url 'customer_care' %}#returns">Returns &amp; Exchanges</a></li>
-          <li><a href="{% url 'customer_care' %}#faq">FAQ</a></li>
-          <li><a href="{% url 'customer_care' %}#size-guide">Size Guide</a></li>
-        </ul>
+      <h5>Customer Care</h5>
+      <ul>
+        <li><a href="{% url 'customer_care' %}#contact">Contact Us</a></li>
+        <li><a href="{% url 'customer_care' %}#shipping">Shipping Info</a></li>
+        <li><a href="{% url 'customer_care' %}#returns">Returns &amp; Exchanges</a></li>
+        <li><a href="{% url 'customer_care' %}#faq">FAQ</a></li>
+        <li><a href="{% url 'customer_care' %}#size-guide">Size Guide</a></li>
+      </ul>
     </div>
 
     <!-- Company -->
     <div class="footer-col">
       <h5>Company</h5>
-          <ul>
-            <li><a href="{% url 'about' %}">About Us</a></li>
-            <li><a href="{% url 'about' %}#careers">Careers</a></li>
-            <li><a href="{% url 'about' %}#sustainability">Sustainability</a></li>
-            <li><a href="{% url 'about' %}#blog">Blog</a></li>
-            <li><a href="{% url 'about' %}#stores">Store Locator</a></li>
-            <li><a href="{% url 'about' %}#seller">Become a Seller</a></li>
-          </ul>
+      <ul>
+        <li><a href="{% url 'about' %}">About Us</a></li>
+        <li><a href="{% url 'about' %}#careers">Careers</a></li>
+        <li><a href="{% url 'about' %}#sustainability">Sustainability</a></li>
+        <li><a href="{% url 'about' %}#blog">Blog</a></li>
+        <li><a href="{% url 'about' %}#stores">Store Locator</a></li>
+        <li><a href="{% url 'about' %}#seller">Become a Seller</a></li>
+      </ul>
     </div>
 
     <!-- Newsletter -->

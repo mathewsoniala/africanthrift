@@ -1,5 +1,5 @@
 {% load static %}
-{# Expects from the view: "brands" (Brand.objects.filter(is_active=True)) and optionally "active_brand". Renders nothing if there are no brands. #}
+{# Expects from the view: "brands" and optionally "active_brand". Renders nothing if there are no brands. #}
 
 {% if brands %}
 <style>
@@ -7,7 +7,7 @@
         border-bottom: 1px solid #ececec;
         max-width: 1200px;
         margin: 1rem auto;
-        padding: 1.75rem 0 2rem;
+        padding: 1.25rem 1rem 1.5rem;
         font-family: system-ui, sans-serif;
     }
 
@@ -16,7 +16,9 @@
         display: flex;
         justify-content: space-between;
         align-items: baseline;
+        gap: 0.5rem;
         margin-bottom: 0.75rem;
+        flex-wrap: wrap;
     }
 
     .brands-title {
@@ -29,12 +31,12 @@
     }
 
     .brands-viewall {
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         color: #111;
         text-decoration: none;
+        white-space: nowrap;
     }
-
-    .brands-viewall:hover { color: #22b14c; text-decoration: underline;}
+    .brands-viewall:hover { color: #22b14c; text-decoration: underline; }
 
     /* Scrolling strip */
     .brands-wrap { position: relative; }
@@ -43,24 +45,28 @@
         display: flex;
         overflow-x: auto;
         scroll-snap-type: x mandatory;
-        scrollbar-width: none;            /* Firefox */
-        -ms-overflow-style: none;         /* old Edge */
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        gap: 0.25rem;
+        padding: 0.25rem 0;
     }
-
     .brands-scroller::-webkit-scrollbar { display: none; }
-
     .brands-scroller:focus-visible {
         outline: 2px solid #22b14c;
         outline-offset: 2px;
     }
 
-    /* Each brand cell: 1/7 of the width on desktop, never narrower than 160px */
+    /* Each brand cell:
+       - Desktop: ~7 per row
+       - Tablet: ~4 per row
+       - Phone: ~3 per row
+       Never narrower than 96px so it doesn't collapse into nothing. */
     .brand-item {
         position: relative;
         flex: 0 0 calc(100% / 7);
-        min-width: 160px;
-        height: 88px;
-        padding: 0 0.5rem;
+        min-width: 120px;
+        height: 80px;
+        padding: 0 0.4rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -72,19 +78,17 @@
 
     .brand-item:hover { transform: translateY(-3px); }
 
-    /* Every logo is the same 300x112 canvas, so one fixed box gives equal sizes */
     .brand-item img {
         display: block;
         width: 100%;
-        max-width: 150px;
-        height: 56px;
+        max-width: 130px;
+        height: 48px;
         object-fit: contain;
         filter: grayscale(1);
         opacity: 0.9;
         transition: filter 0.2s ease, opacity 0.2s ease;
     }
 
-    /* Brand colours appear on hover (Reebok, Grays) and for the selected brand */
     .brand-item:hover img,
     .brand-item:focus-visible img,
     .brand-item.is-active img {
@@ -92,13 +96,12 @@
         opacity: 1;
     }
 
-    /* Selected brand: green bar underneath */
     .brand-item.is-active::after {
         content: "";
         position: absolute;
         left: 25%;
         right: 25%;
-        bottom: 6px;
+        bottom: 4px;
         height: 3px;
         border-radius: 2px;
         background: #22b14c;
@@ -106,23 +109,23 @@
 
     .brand-item:focus-visible { outline: 2px solid #22b14c; outline-offset: -2px; }
 
-    /* Brand name as text: used when a brand has no logo, or the logo fails to load */
     .brand-name {
         font-weight: 800;
-        font-size: 1rem;
+        font-size: 0.95rem;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         text-align: center;
+        line-height: 1.2;
     }
 
-    /* Round arrow buttons */
+    /* Round arrow buttons — hidden on touch/phones since users swipe */
     .brands-nav {
         position: absolute;
         top: 50%;
         transform: translateY(-50%);
         z-index: 2;
-        width: 34px;
-        height: 34px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
         border: 1px solid #dcdcdc;
         background: #fff;
@@ -131,14 +134,54 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         transition: background-color 0.2s ease, color 0.2s ease;
     }
-
     .brands-nav:hover { background: #111; color: #fff; }
     .brands-nav:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
-    .brands-nav.prev { left: -6px; }
-    .brands-nav.next { right: -6px; }
+    .brands-nav.prev { left: -4px; }
+    .brands-nav.next { right: -4px; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 992px) {
+        .brand-item {
+            flex: 0 0 calc(100% / 5);
+            min-width: 110px;
+            height: 74px;
+        }
+        .brand-item img { height: 44px; max-width: 115px; }
+    }
+
+    @media (max-width: 768px) {
+        .brands-section { padding: 1rem 0.75rem 1.25rem; }
+        .brand-item {
+            flex: 0 0 calc(100% / 4);
+            min-width: 100px;
+            height: 68px;
+            padding: 0 0.3rem;
+        }
+        .brand-item img { height: 40px; max-width: 100px; }
+        .brand-name { font-size: 0.85rem; }
+    }
+
+    @media (max-width: 480px) {
+        .brands-section { padding: 0.75rem 0.6rem 1rem; }
+        .brands-head { margin-bottom: 0.5rem; }
+        .brands-title { font-size: 0.82rem; }
+        .brands-viewall { font-size: 0.78rem; }
+
+        .brand-item {
+            flex: 0 0 calc(100% / 3);
+            min-width: 88px;
+            height: 62px;
+            padding: 0 0.25rem;
+        }
+        .brand-item img { height: 36px; max-width: 88px; }
+        .brand-name { font-size: 0.78rem; }
+
+        /* Hide arrows on phone — swipe is natural */
+        .brands-nav { display: none; }
+    }
 
     @media (prefers-reduced-motion: reduce) {
         .brand-item, .brand-item img, .brands-nav { transition: none; }
@@ -163,18 +206,15 @@
                 <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </button>
 
-            {# tabindex="0" lets keyboard users scroll the strip with the arrow keys #}
             <div class="brands-scroller" id="brandsScroller" tabindex="0" role="list" aria-label="Brands">
 
                 {% for b in brands %}
                 <a href="{{ b.get_absolute_url }}"
                    class="brand-item{% if active_brand and active_brand.pk == b.pk %} is-active{% endif %}"
                    role="listitem"
-                   {% if active_brand and active_brand.pk == b.pk %}
-                   aria-current="true"
-                   {% endif %}>
+                   {% if active_brand and active_brand.pk == b.pk %} aria-current="true" {% endif %}>
                     {% if b.logo %}
-                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="150" height="56" loading="lazy"
+                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="130" height="48" loading="lazy"
                          onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
                     <span class="brand-name" hidden>{{ b.name }}</span>
                     {% else %}
@@ -199,7 +239,9 @@
         var prev = document.getElementById('brandsPrev');
         var next = document.getElementById('brandsNext');
 
-        // Show each arrow only when there is more to scroll in that direction
+        // Bail out if elements don't exist
+        if (!scroller || !prev || !next) return;
+
         function update() {
             var max = scroller.scrollWidth - scroller.clientWidth - 2;
             prev.hidden = scroller.scrollLeft <= 2;
@@ -220,7 +262,6 @@
         window.addEventListener('resize', update);
         update();
 
-        // Bring the selected brand into view in the strip
         var active = scroller.querySelector('.is-active');
         if (active) {
             scroller.scrollLeft = Math.max(0, active.offsetLeft - scroller.clientWidth / 2 + active.clientWidth / 2);
