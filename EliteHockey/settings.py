@@ -32,11 +32,12 @@ ALLOWED_HOSTS = ['127.0.0.1', 'localhost'] + env_list('DJANGO_ALLOWED_HOSTS')
 # e.g. DJANGO_CSRF_TRUSTED_ORIGINS=https://shop.example.com
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
-# Render sets this variable to your service's onrender.com address
-RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
-if RENDER_HOST:
-    ALLOWED_HOSTS.append(RENDER_HOST)
-    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_HOST}')
+# Railway sets RAILWAY_PUBLIC_DOMAIN once the service has a public domain
+RAILWAY_HOST = os.environ.get('RAILWAY_PUBLIC_DOMAIN')
+if RAILWAY_HOST:
+    # The second host is the one Railway's health check uses
+    ALLOWED_HOSTS += [RAILWAY_HOST, 'healthcheck.railway.app']
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RAILWAY_HOST}')
 
 if DEBUG:
     NGROK_DOMAINS = ['ngrok-free.dev', 'ngrok-free.app', 'ngrok.app']
@@ -49,6 +50,8 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
+    # The health check arrives over plain HTTP and needs a 200, not a redirect
+    SECURE_REDIRECT_EXEMPT = [r'^health/$']
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     # One hour to start with. Raise it (e.g. 31536000) once HTTPS is proven to work.
