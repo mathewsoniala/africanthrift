@@ -6,13 +6,14 @@ from django.utils.text import slugify
 
 
 class AccountAdapter(DefaultAccountAdapter):
-    """Generate unique usernames for social signups."""
     def is_open_for_signup(self, request):
         return True
 
     def populate_username(self, request, user):
+        """Generate a unique username if one is not already set."""
         if not user.username:
-            base = slugify(user.email.split('@')[0]) or 'user'
+            email = getattr(user, 'email', '') or ''
+            base = slugify(email.split('@')[0]) or 'user'
             username = base
             n = 1
             from App.models import User
@@ -37,13 +38,8 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         )
         if not host:
             return
-
         site_id = getattr(settings, 'SITE_ID', 1)
-
-        # Remove any other Site row with the same domain (other than site_id)
         Site.objects.filter(domain=host).exclude(pk=site_id).delete()
-
-        # Update or create the site_id row safely
         site = Site.objects.filter(pk=site_id).first()
         if site:
             if site.domain != host or site.name != host:
@@ -55,8 +51,28 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
 
     def populate_user(self, request, sociallogin, data):
         user = super().populate_user(request, sociallogin, data)
+        if not getattr(user, 'username', ''):
+            email = data.get('email') or getattr(user, 'email', '') or ''
+            base = slugify(email.split('@')[0]) or 'user'
+            username = base
+            n = 1
+            from App.models import User
+            while User.objects.filter(username=username).exists():
+                n += 1
+                username = f"{base}{n}"
+            user.username = username
+
         if not getattr(user, 'first_name', ''):
-            user.first_name = data.get('given_name') or (data.get('name') or '').split(' ')[0] or user.username or 'Customer'
+            user.first_name = (
+                data.get('given_name')
+                or (data.get('name') or '').split(' ')[0]
+                or user.username
+                or 'Customer'
+            )
         if not getattr(user, 'last_name', ''):
-            user.last_name = data.get('family_name') or ' '.join((data.get('name') or '').split(' ')[1:]) or 'User'
+            user.last_name = (
+                data.get('family_name')
+                or ' '.join((data.get('name') or '').split(' ')[1:])
+                or 'User'
+            )
         return user
