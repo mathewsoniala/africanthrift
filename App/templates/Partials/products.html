@@ -29,7 +29,7 @@
     }
     .pf-viewall {
         border: 0; background: none; padding: 0; font-size: 0.8rem;
-        font-weight: 600; color: var(--pf-accent);
+        font-weight: 600; color: var(--pf-accent); cursor: pointer;
     }
     .pf-viewall:hover { color: var(--pf-accent-dark); text-decoration: underline; }
 
@@ -47,7 +47,7 @@
         flex: 0 0 auto;
         border: 1px solid var(--pf-line); background: #fff; color: var(--pf-muted);
         font-size: 0.74rem; font-weight: 600; padding: 0.3rem 0.8rem; border-radius: 50rem;
-        white-space: nowrap;
+        white-space: nowrap; cursor: pointer;
     }
     .pf-chip:hover { border-color: #c5d0dc; color: var(--pf-ink); }
     .pf-chip[aria-pressed="true"] { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
@@ -149,7 +149,7 @@
     .pf-rating .fa-star { color: var(--pf-star); }
     .pf-rating .pf-reviews { color: var(--pf-muted); }
 
-    /* All three actions in one row */
+    /* Card actions in one row */
     .pf-actions {
         display: grid;
         grid-template-columns: 1fr 1fr auto;
@@ -162,6 +162,7 @@
         padding: 0.45rem 0.3rem; font-size: 0.72rem; font-weight: 600;
         min-width: 0;
         white-space: nowrap;
+        cursor: pointer;
     }
     .pf-add { background: #fff; color: var(--pf-ink); border-color: #cfd8e2; }
     .pf-add:hover { background: var(--pf-soft); border-color: var(--pf-ink); }
@@ -171,7 +172,6 @@
         background: var(--pf-soft); border-color: var(--pf-line); color: #9aa7b6; cursor: not-allowed;
     }
 
-    /* Quick view as compact icon button in the same row */
     .pf-view {
         border: 1px solid var(--pf-line);
         background: #fff;
@@ -183,9 +183,9 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        cursor: pointer;
     }
     .pf-view:hover { color: var(--pf-accent); border-color: var(--pf-accent); }
-    /* Hide text in quick view button on very narrow cards, keep icon */
     .pf-view span { margin-left: 0.3rem; }
 
     .pf-empty {
@@ -199,10 +199,11 @@
     .pf-more button {
         border: 1px solid #cfd8e2; background: #fff; color: var(--pf-ink);
         border-radius: 50rem; padding: 0.52rem 1.35rem; font-weight: 600; font-size: 0.78rem;
+        cursor: pointer;
     }
     .pf-more button:hover { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
 
-    /* Quick view modal */
+    /* ---------- Quick view modal base (laptop/desktop) ---------- */
     #quickViewModal .modal-content {
         border: 0; border-radius: 18px; overflow: hidden;
         box-shadow: 0 30px 70px rgba(31, 42, 55, 0.25);
@@ -238,53 +239,123 @@
         font-size: 0.72rem; font-weight: 600; color: var(--pf-ink);
     }
     .qv-size-none { font-size: 0.76rem; color: var(--pf-muted); }
-    .qv-actions { display: flex; gap: 0.45rem; align-items: center; }
-    .qv-actions .pf-btn {
-        flex: 1; padding: 0.58rem 0.4rem; font-size: 0.8rem;
-        transition: box-shadow 0.18s ease, transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-    }
-    .qv-actions .wishlist-btn {
-        position: static; border: 1px solid var(--pf-line); box-shadow: none;
-        flex: 0 0 auto; width: 40px; height: 40px;
-        transition: box-shadow 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+
+    /* ---------- Quick-view modal action bar (professional button system) ---------- */
+    .qv-actions {
+        display: flex;
+        gap: 0.5rem;
+        align-items: stretch;
+        margin-top: 0.9rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--pf-line);
     }
 
-    /* Button shadows inside the quick-view modal */
+    /* Shared geometry across all 3 controls */
+    .qv-actions .pf-btn,
+    .qv-actions .wishlist-btn {
+        height: 42px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition:
+            background-color 0.18s ease,
+            border-color 0.18s ease,
+            box-shadow 0.18s ease,
+            transform 0.18s ease,
+            color 0.18s ease;
+    }
+
+    .qv-actions .pf-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 0.75rem;
+        white-space: nowrap;
+    }
+
+    .qv-actions .wishlist-btn {
+        position: static;
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border: 1px solid var(--pf-line);
+        background: #fff;
+        color: var(--pf-muted);
+    }
+
+    /* Secondary CTA: Add to cart */
     .qv-actions .pf-add {
-        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.08), 0 3px 8px rgba(31, 42, 55, 0.06);
+        background: #fff;
+        background-color: #fff;
+        color: var(--pf-ink);
+        border: 1px solid #cfd8e2;
+        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.06);
     }
     .qv-actions .pf-add:hover {
-        box-shadow: 0 2px 4px rgba(31, 42, 55, 0.10), 0 6px 14px rgba(31, 42, 55, 0.10);
+        background: var(--pf-soft);
+        background-color: var(--pf-soft);
+        border-color: #b7c3d0;
+        box-shadow: 0 2px 6px rgba(31, 42, 55, 0.09);
         transform: translateY(-1px);
     }
-    .qv-actions .pf-buy {
-        box-shadow: 0 1px 2px rgba(52, 93, 126, 0.25), 0 4px 12px rgba(63, 111, 149, 0.28);
+
+    /* Primary CTA: Buy now — high specificity so theme rules cannot blank it out */
+    #quickViewModal .qv-actions .pf-buy {
+        background: var(--pf-accent);
+        background-color: var(--pf-accent);
+        color: #fff;
+        border: 1px solid var(--pf-accent-dark);
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+        box-shadow:
+            0 1px 2px rgba(52, 93, 126, 0.30),
+            0 4px 10px rgba(63, 111, 149, 0.28);
     }
-    .qv-actions .pf-buy:hover {
-        box-shadow: 0 2px 4px rgba(52, 93, 126, 0.30), 0 8px 18px rgba(63, 111, 149, 0.35);
+    #quickViewModal .qv-actions .pf-buy:hover {
+        background: var(--pf-accent-dark);
+        background-color: var(--pf-accent-dark);
+        border-color: var(--pf-accent-dark);
+        box-shadow:
+            0 2px 4px rgba(52, 93, 126, 0.34),
+            0 7px 16px rgba(63, 111, 149, 0.34);
         transform: translateY(-1px);
     }
-    .qv-actions .pf-btn:active {
-        transform: translateY(0);
-        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.10);
-    }
-    .qv-actions .pf-btn:disabled,
-    .qv-actions .pf-btn:disabled:hover {
-        box-shadow: none; transform: none;
-    }
-    .qv-actions .wishlist-btn {
-        box-shadow: 0 1px 2px rgba(31, 42, 55, 0.08), 0 3px 8px rgba(31, 42, 55, 0.06);
-    }
+
+    /* Wishlist heart */
     .qv-actions .wishlist-btn:hover {
-        box-shadow: 0 2px 4px rgba(31, 42, 55, 0.10), 0 6px 14px rgba(31, 42, 55, 0.10);
+        color: var(--pf-accent);
+        border-color: #c5d0dc;
+        box-shadow: 0 2px 6px rgba(31, 42, 55, 0.09);
         transform: translateY(-1px);
     }
+
+    /* Tactile press */
+    .qv-actions .pf-btn:active,
     .qv-actions .wishlist-btn:active {
         transform: translateY(0);
         box-shadow: 0 1px 2px rgba(31, 42, 55, 0.10);
     }
-    .qv-actions .wishlist-btn:focus-visible,
-    .qv-actions .pf-btn:focus-visible {
+
+    /* Disabled / on hold */
+    .qv-actions .pf-btn:disabled,
+    .qv-actions .pf-btn:disabled:hover,
+    .qv-actions .pf-btn:disabled:active {
+        background: var(--pf-soft);
+        background-color: var(--pf-soft);
+        color: #9aa7b6;
+        border-color: var(--pf-line);
+        box-shadow: none;
+        transform: none;
+        cursor: not-allowed;
+    }
+
+    /* Keyboard focus */
+    .qv-actions .pf-btn:focus-visible,
+    .qv-actions .wishlist-btn:focus-visible {
         outline: 2px solid var(--pf-accent);
         outline-offset: 2px;
     }
@@ -335,9 +406,27 @@
         .pf-view { padding: 0 0.35rem; font-size: 0.62rem; }
         .pf-more button { font-size: 0.74rem; padding: 0.48rem 1.15rem; }
         .qv-media { height: 170px; font-size: 2rem; }
-        .qv-actions { flex-wrap: wrap; }
-        .qv-actions .pf-btn { flex: 1 1 100%; order: 2; }
-        .qv-actions .wishlist-btn { order: 1; width: 38px; height: 38px; }
+
+        .qv-actions {
+            gap: 0.35rem;
+            margin-top: 0.65rem;
+            padding-top: 0.65rem;
+            flex-wrap: nowrap;
+        }
+        .qv-actions .pf-btn,
+        .qv-actions .wishlist-btn {
+            height: 38px;
+            border-radius: 9px;
+            font-size: 0.74rem;
+        }
+        .qv-actions .wishlist-btn {
+            flex: 0 0 38px;
+            width: 38px;
+            height: 38px;
+        }
+        .qv-actions .pf-btn {
+            padding: 0 0.45rem;
+        }
     }
 
     @media (max-width: 360px) {
@@ -391,9 +480,6 @@
         .qv-size-list { gap: 0.25rem; margin-bottom: 0.7rem; }
         .qv-size-tag { font-size: 0.66rem; padding: 0.22rem 0.42rem; min-width: 2.4rem; }
         .qv-size-none { font-size: 0.7rem; }
-        .qv-actions { gap: 0.35rem; }
-        .qv-actions .pf-btn { padding: 0.5rem 0.35rem; font-size: 0.74rem; }
-        .qv-actions .wishlist-btn { width: 36px; height: 36px; }
     }
 
     @media (max-width: 480px) {
@@ -408,9 +494,6 @@
         .qv-name { font-size: 0.92rem; }
         .qv-price { font-size: 1rem; }
         .qv-desc { font-size: 0.7rem; }
-        .qv-actions { flex-wrap: nowrap; }
-        .qv-actions .pf-btn { flex: 1 1 0; order: 0; padding: 0.46rem 0.3rem; font-size: 0.7rem; }
-        .qv-actions .wishlist-btn { order: 0; width: 34px; height: 34px; }
     }
 </style>
 
@@ -424,11 +507,11 @@
         <div class="pf-chips" id="pfChips" role="group" aria-label="Filter by category"></div>
         <label class="pf-sort">Sort by
             <select id="pfSort">
-                <option value="featured" {% if request.GET.sort != 'latest' and request.GET.sort != 'price-asc' and request.GET.sort != 'price-desc' and request.GET.sort != 'rating' %}selected{% endif %}>Featured</option>
-                <option value="latest" {% if request.GET.sort == 'latest' %}selected{% endif %}>Latest</option>
-                <option value="price-asc" {% if request.GET.sort == 'price-asc' %}selected{% endif %}>Price: low to high</option>
-                <option value="price-desc" {% if request.GET.sort == 'price-desc' %}selected{% endif %}>Price: high to low</option>
-                <option value="rating" {% if request.GET.sort == 'rating' %}selected{% endif %}>Top rated</option>
+                <option value="featured">Featured</option>
+                <option value="latest">Latest</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="rating">Top rated</option>
             </select>
         </label>
     </div>
@@ -559,7 +642,8 @@
                         <div class="qv-size-list" id="qvSizes" role="list"></div>
                         <div class="qv-actions">
                             <button type="button" class="wishlist-btn" id="qvHeart" data-wishlist
-                                    data-id="" data-name="" data-price="" data-image="" aria-pressed="false">
+                                    data-id="" data-name="" data-price="" data-image="" aria-pressed="false"
+                                    aria-label="Save to liked shoes">
                                 <i class="fa-regular fa-heart" aria-hidden="true"></i>
                             </button>
                             <button type="button" class="pf-btn pf-add" id="qvAdd">Add to cart</button>
@@ -582,9 +666,17 @@
     if (!grid || grid.dataset.init) return;
     grid.dataset.init = '1';
 
+    /* Preselect sort dropdown from ?sort= without inline Django tags inside <option> */
+    var sortEl = document.getElementById('pfSort');
+    if (sortEl) {
+        var wantedSort = '{{ request.GET.sort|default:"featured" }}';
+        if (wantedSort && sortEl.querySelector('option[value="' + wantedSort + '"]')) {
+            sortEl.value = wantedSort;
+        }
+    }
+
     var cards = Array.prototype.slice.call(grid.querySelectorAll('.pf-card'));
     var chipsEl = document.getElementById('pfChips');
-    var sortEl = document.getElementById('pfSort');
     var countEl = document.getElementById('pfCount');
     var moreBtn = document.getElementById('pfMore');
     var viewAllBtn = document.getElementById('pfViewAll');
@@ -658,14 +750,16 @@
         apply();
     });
 
-    sortEl.addEventListener('change', function () {
-        state.sort = sortEl.value;
-        if (sortEl.value !== 'featured') {
-            window.location = '?sort=' + encodeURIComponent(sortEl.value);
-        } else {
-            window.location = window.location.pathname;
-        }
-    });
+    if (sortEl) {
+        sortEl.addEventListener('change', function () {
+            state.sort = sortEl.value;
+            if (sortEl.value !== 'featured') {
+                window.location = '?sort=' + encodeURIComponent(sortEl.value);
+            } else {
+                window.location = window.location.pathname;
+            }
+        });
+    }
 
     function toggle() {
         state.expanded = !state.expanded; apply();
