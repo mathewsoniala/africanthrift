@@ -15,30 +15,30 @@
         --pf-sale-soft: #fdecea;
         max-width: 1200px;
         margin: 1rem auto;
-        padding: 1.5rem 1rem 2.25rem;
+        padding: 1.25rem 1rem 2rem;
         scroll-margin-top: 80px;
     }
 
     .pf-head {
         display: flex; justify-content: space-between; align-items: center;
-        gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap;
+        gap: 0.65rem; margin-bottom: 0.85rem; flex-wrap: wrap;
     }
     .pf-title {
-        margin: 0; font-size: 0.95rem; font-weight: 700;
+        margin: 0; font-size: 0.9rem; font-weight: 700;
         letter-spacing: 0.08em; text-transform: uppercase; color: var(--pf-ink);
     }
     .pf-viewall {
-        border: 0; background: none; padding: 0; font-size: 0.83rem;
+        border: 0; background: none; padding: 0; font-size: 0.8rem;
         font-weight: 600; color: var(--pf-accent);
     }
     .pf-viewall:hover { color: var(--pf-accent-dark); text-decoration: underline; }
 
     .pf-tools {
         display: flex; flex-wrap: wrap; justify-content: space-between;
-        align-items: center; gap: 0.65rem; margin-bottom: 1rem;
+        align-items: center; gap: 0.55rem; margin-bottom: 0.85rem;
     }
     .pf-chips {
-        display: flex; flex-wrap: nowrap; gap: 0.4rem;
+        display: flex; flex-wrap: nowrap; gap: 0.35rem;
         overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
         max-width: 100%;
     }
@@ -46,35 +46,35 @@
     .pf-chip {
         flex: 0 0 auto;
         border: 1px solid var(--pf-line); background: #fff; color: var(--pf-muted);
-        font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.9rem; border-radius: 50rem;
+        font-size: 0.74rem; font-weight: 600; padding: 0.3rem 0.8rem; border-radius: 50rem;
         white-space: nowrap;
     }
     .pf-chip:hover { border-color: #c5d0dc; color: var(--pf-ink); }
     .pf-chip[aria-pressed="true"] { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
 
     .pf-sort {
-        display: flex; align-items: center; gap: 0.45rem;
-        font-size: 0.78rem; color: var(--pf-muted);
+        display: flex; align-items: center; gap: 0.4rem;
+        font-size: 0.74rem; color: var(--pf-muted);
         flex-shrink: 0;
     }
     .pf-sort select {
-        border: 1px solid var(--pf-line); border-radius: 0.6rem;
-        padding: 0.35rem 0.6rem; font-size: 0.78rem;
+        border: 1px solid var(--pf-line); border-radius: 0.55rem;
+        padding: 0.3rem 0.55rem; font-size: 0.74rem;
         color: var(--pf-ink); background: #fff;
     }
-    .pf-count { font-size: 0.78rem; color: var(--pf-muted); margin: 0 0 0.75rem; }
+    .pf-count { font-size: 0.74rem; color: var(--pf-muted); margin: 0 0 0.65rem; }
 
-    /* Phone: 2 cards per row. Desktop: auto-fill 230px+ */
+    /* Desktop: auto-fill ~210px. Phone: 2 columns. */
     .pf-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-        gap: 1.1rem;
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        gap: 0.9rem;
     }
 
     .pf-card {
         position: relative; display: flex; flex-direction: column;
-        border: 1px solid var(--pf-line); border-radius: 16px;
-        padding: 0.65rem 0.65rem 0.85rem; background: #fff;
+        border: 1px solid var(--pf-line); border-radius: 14px;
+        padding: 0.55rem 0.55rem 0.7rem; background: #fff;
         box-shadow: 0 1px 2px rgba(31, 42, 55, 0.04);
         transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
         min-width: 0;
@@ -89,70 +89,79 @@
     .pf-actions { order: 5; }
 
     .pf-card .wishlist-btn {
-        position: absolute; top: 0.85rem; right: 0.85rem; z-index: 2;
-        width: 34px; height: 34px; background: rgba(255, 255, 255, 0.9);
+        position: absolute; top: 0.7rem; right: 0.7rem; z-index: 2;
+        width: 30px; height: 30px; background: rgba(255, 255, 255, 0.92);
         box-shadow: 0 2px 8px rgba(31, 42, 55, 0.1);
     }
     .pf-card .wishlist-btn.is-liked { background: #fff0ef; }
 
     .pf-badge {
-        position: absolute; top: 0.85rem; left: 0.85rem; z-index: 2;
-        padding: 0.2rem 0.5rem; border-radius: 50rem;
+        position: absolute; top: 0.7rem; left: 0.7rem; z-index: 2;
+        padding: 0.18rem 0.45rem; border-radius: 50rem;
         background: #fff7e6; border: 1px solid #f1d9a8; color: var(--pf-hold);
-        font-size: 0.65rem; font-weight: 700;
+        font-size: 0.6rem; font-weight: 700;
     }
     .pf-badge[hidden] { display: none; }
     .pf-card.is-held .pf-media img { opacity: 0.55; }
 
     .pf-sale-chip {
-        position: absolute; top: 0.85rem; left: 0.85rem; z-index: 2;
-        padding: 0.2rem 0.5rem; border-radius: 50rem;
+        position: absolute; top: 0.7rem; left: 0.7rem; z-index: 2;
+        padding: 0.18rem 0.45rem; border-radius: 50rem;
         background: var(--pf-sale-soft); border: 1px solid #f3c1bb;
-        color: var(--pf-sale); font-size: 0.65rem; font-weight: 800;
+        color: var(--pf-sale); font-size: 0.6rem; font-weight: 800;
     }
 
+    /* Smaller image area */
     .pf-media {
         display: flex; align-items: center; justify-content: center;
-        width: 100%; height: 180px; border: 0; border-radius: 12px;
+        width: 100%; height: 150px; border: 0; border-radius: 10px;
         background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
-        padding: 0.75rem; color: #b8c3cf; font-size: 2.2rem; cursor: pointer; overflow: hidden;
+        padding: 0.6rem; color: #b8c3cf; font-size: 1.9rem; cursor: pointer; overflow: hidden;
     }
     .pf-media img {
         width: 100%; height: 100%; object-fit: contain;
-        filter: drop-shadow(0 8px 10px rgba(31, 42, 55, 0.12));
+        filter: drop-shadow(0 6px 8px rgba(31, 42, 55, 0.12));
         transition: transform 0.35s ease, opacity 0.2s ease;
     }
 
     .pf-cat {
-        align-self: flex-start; margin: 0.75rem 0 0;
-        font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em;
+        align-self: flex-start; margin: 0.6rem 0 0;
+        font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em;
         text-transform: uppercase; color: var(--pf-accent);
     }
 
     .pf-name {
-        margin: 0.25rem 0 0; font-size: 0.92rem; font-weight: 700; line-height: 1.3;
+        margin: 0.2rem 0 0; font-size: 0.84rem; font-weight: 700; line-height: 1.25;
         color: var(--pf-ink); display: -webkit-box; -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em;
+        -webkit-box-orient: vertical; overflow: hidden; min-height: 2.2em;
     }
-    .pf-size { font-size: 0.74rem; color: var(--pf-muted); margin: 0.15rem 0 0.65rem; }
+    .pf-size { font-size: 0.68rem; color: var(--pf-muted); margin: 0.1rem 0 0.5rem; }
 
     .pf-row {
         display: flex; justify-content: space-between; align-items: center;
-        gap: 0.4rem;
-        margin-top: auto; padding-top: 0.6rem; border-top: 1px solid var(--pf-line);
+        gap: 0.35rem;
+        margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--pf-line);
     }
-    .pf-price-old { display: block; font-weight: 500; font-size: 0.72rem; color: var(--pf-muted); text-decoration: line-through; }
-    .pf-price { font-weight: 700; font-size: 0.98rem; color: var(--pf-ink); }
+    .pf-price-old { display: block; font-weight: 500; font-size: 0.66rem; color: var(--pf-muted); text-decoration: line-through; }
+    .pf-price { font-weight: 700; font-size: 0.9rem; color: var(--pf-ink); }
     .pf-price.is-sale { color: var(--pf-sale); }
-    .pf-rating { font-size: 0.74rem; color: var(--pf-ink); white-space: nowrap; }
+    .pf-rating { font-size: 0.68rem; color: var(--pf-ink); white-space: nowrap; }
     .pf-rating .fa-star { color: var(--pf-star); }
     .pf-rating .pf-reviews { color: var(--pf-muted); }
 
-    .pf-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-top: 0.75rem; }
+    /* All three actions in one row */
+    .pf-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 0.3rem;
+        margin-top: 0.6rem;
+        align-items: stretch;
+    }
     .pf-btn {
-        border: 1px solid var(--pf-line); border-radius: 9px;
-        padding: 0.5rem 0.35rem; font-size: 0.76rem; font-weight: 600;
+        border: 1px solid var(--pf-line); border-radius: 8px;
+        padding: 0.45rem 0.3rem; font-size: 0.72rem; font-weight: 600;
         min-width: 0;
+        white-space: nowrap;
     }
     .pf-add { background: #fff; color: var(--pf-ink); border-color: #cfd8e2; }
     .pf-add:hover { background: var(--pf-soft); border-color: var(--pf-ink); }
@@ -161,122 +170,136 @@
     .pf-btn:disabled, .pf-btn:disabled:hover {
         background: var(--pf-soft); border-color: var(--pf-line); color: #9aa7b6; cursor: not-allowed;
     }
+
+    /* Quick view as compact icon button in the same row */
     .pf-view {
-        grid-column: 1 / -1; border: 0; background: transparent;
-        color: var(--pf-muted); font-size: 0.76rem; font-weight: 600; padding: 0.2rem;
+        border: 1px solid var(--pf-line);
+        background: #fff;
+        color: var(--pf-muted);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 0 0.55rem;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
-    .pf-view:hover { color: var(--pf-accent); text-decoration: underline; }
+    .pf-view:hover { color: var(--pf-accent); border-color: var(--pf-accent); }
+    /* Hide text in quick view button on very narrow cards, keep icon */
+    .pf-view span { margin-left: 0.3rem; }
 
     .pf-empty {
-        grid-column: 1 / -1; text-align: center; padding: 3rem 1.25rem;
-        border: 1px dashed var(--pf-line); border-radius: 16px; background: var(--pf-soft);
+        grid-column: 1 / -1; text-align: center; padding: 2.5rem 1.25rem;
+        border: 1px dashed var(--pf-line); border-radius: 14px; background: var(--pf-soft);
     }
-    .pf-empty b { display: block; color: var(--pf-ink); font-size: 1rem; margin-bottom: 0.35rem; }
-    .pf-empty span { color: var(--pf-muted); font-size: 0.85rem; }
+    .pf-empty b { display: block; color: var(--pf-ink); font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .pf-empty span { color: var(--pf-muted); font-size: 0.8rem; }
 
-    .pf-more { text-align: center; margin-top: 1.5rem; }
+    .pf-more { text-align: center; margin-top: 1.25rem; }
     .pf-more button {
         border: 1px solid #cfd8e2; background: #fff; color: var(--pf-ink);
-        border-radius: 50rem; padding: 0.58rem 1.5rem; font-weight: 600; font-size: 0.82rem;
+        border-radius: 50rem; padding: 0.52rem 1.35rem; font-weight: 600; font-size: 0.78rem;
     }
     .pf-more button:hover { background: var(--pf-ink); border-color: var(--pf-ink); color: #fff; }
 
     /* Quick view modal */
     #quickViewModal .modal-content {
-        border: 0; border-radius: 20px; overflow: hidden;
+        border: 0; border-radius: 18px; overflow: hidden;
         box-shadow: 0 30px 70px rgba(31, 42, 55, 0.25);
     }
     .qv-media {
         display: flex; align-items: center; justify-content: center;
-        height: 300px; border-radius: 14px;
+        height: 260px; border-radius: 12px;
         background: linear-gradient(180deg, #f7f9fc 0%, var(--pf-soft-2) 100%);
-        padding: 0.9rem; color: #b8c3cf; font-size: 3rem; overflow: hidden;
+        padding: 0.8rem; color: #b8c3cf; font-size: 2.6rem; overflow: hidden;
     }
     .qv-media img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(31, 42, 55, 0.14)); }
-    .qv-cat { margin: 0; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-accent); }
-    .qv-name { font-size: 1.25rem; font-weight: 700; margin: 0.2rem 0 0.35rem; color: var(--pf-ink); }
-    .qv-rating { font-size: 0.8rem; color: var(--pf-ink); }
+    .qv-cat { margin: 0; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-accent); }
+    .qv-name { font-size: 1.15rem; font-weight: 700; margin: 0.2rem 0 0.3rem; color: var(--pf-ink); }
+    .qv-rating { font-size: 0.75rem; color: var(--pf-ink); }
     .qv-rating .fa-star { color: var(--pf-star); }
-    .qv-price { font-size: 1.4rem; font-weight: 700; margin: 0.5rem 0; color: var(--pf-ink); }
-    .qv-price-old { display: block; font-size: 0.88rem; font-weight: 500; color: var(--pf-muted); text-decoration: line-through; }
+    .qv-price { font-size: 1.3rem; font-weight: 700; margin: 0.45rem 0; color: var(--pf-ink); }
+    .qv-price-old { display: block; font-size: 0.82rem; font-weight: 500; color: var(--pf-muted); text-decoration: line-through; }
     .qv-price-now.is-sale { color: var(--pf-sale); }
-    .qv-desc { color: var(--pf-muted); font-size: 0.85rem; }
+    .qv-desc { color: var(--pf-muted); font-size: 0.8rem; }
     .qv-hold {
-        margin: 0 0 0.85rem; padding: 0.45rem 0.7rem; border-radius: 0.55rem;
+        margin: 0 0 0.75rem; padding: 0.4rem 0.65rem; border-radius: 0.5rem;
         background: #fff7e6; border: 1px solid #f1d9a8; color: var(--pf-hold);
-        font-size: 0.78rem; font-weight: 600;
+        font-size: 0.74rem; font-weight: 600;
     }
     .qv-hold[hidden] { display: none; }
-    .qv-size-label { font-size: 0.8rem; font-weight: 600; margin: 0 0 0.35rem; color: var(--pf-ink); }
+    .qv-size-label { font-size: 0.76rem; font-weight: 600; margin: 0 0 0.3rem; color: var(--pf-ink); }
     .qv-size-label small { font-weight: 400; color: var(--pf-muted); }
-    .qv-size-list { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 1rem; }
+    .qv-size-list { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.9rem; }
     .qv-size-tag {
-        display: inline-block; min-width: 3rem; text-align: center;
+        display: inline-block; min-width: 2.8rem; text-align: center;
         border: 1px solid var(--pf-line); background: var(--pf-soft);
-        border-radius: 0.45rem; padding: 0.3rem 0.55rem;
-        font-size: 0.75rem; font-weight: 600; color: var(--pf-ink);
+        border-radius: 0.4rem; padding: 0.28rem 0.5rem;
+        font-size: 0.72rem; font-weight: 600; color: var(--pf-ink);
     }
-    .qv-size-none { font-size: 0.8rem; color: var(--pf-muted); }
-    .qv-actions { display: flex; gap: 0.5rem; align-items: center; }
-    .qv-actions .pf-btn { flex: 1; padding: 0.62rem 0.45rem; font-size: 0.84rem; }
-    .qv-actions .wishlist-btn { position: static; border: 1px solid var(--pf-line); box-shadow: none; flex: 0 0 auto; width: 42px; height: 42px; }
+    .qv-size-none { font-size: 0.76rem; color: var(--pf-muted); }
+    .qv-actions { display: flex; gap: 0.45rem; align-items: center; }
+    .qv-actions .pf-btn { flex: 1; padding: 0.58rem 0.4rem; font-size: 0.8rem; }
+    .qv-actions .wishlist-btn { position: static; border: 1px solid var(--pf-line); box-shadow: none; flex: 0 0 auto; width: 40px; height: 40px; }
 
     /* ---------- Responsive ---------- */
+
     @media (max-width: 992px) {
-        .pf-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.95rem; }
-        .pf-media { height: 170px; }
+        .pf-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.8rem; }
+        .pf-media { height: 140px; }
     }
 
     @media (max-width: 768px) {
-        .pf-section { padding: 1rem 0.75rem 1.75rem; }
-        .pf-grid { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
-        .pf-card { padding: 0.5rem 0.5rem 0.7rem; border-radius: 14px; }
-        .pf-media { height: 140px; padding: 0.55rem; font-size: 1.8rem; }
-        .pf-card .wishlist-btn { width: 30px; height: 30px; top: 0.6rem; right: 0.6rem; }
-        .pf-sale-chip, .pf-badge { top: 0.6rem; left: 0.6rem; font-size: 0.6rem; padding: 0.18rem 0.45rem; }
-        .pf-cat { margin-top: 0.55rem; font-size: 0.6rem; }
-        .pf-name { font-size: 0.82rem; min-height: 2.3em; }
-        .pf-size { font-size: 0.68rem; margin-bottom: 0.5rem; }
-        .pf-price { font-size: 0.88rem; }
-        .pf-price-old { font-size: 0.66rem; }
-        .pf-rating { font-size: 0.68rem; }
-        .pf-actions { gap: 0.35rem; margin-top: 0.6rem; }
-        .pf-btn { padding: 0.45rem 0.25rem; font-size: 0.7rem; border-radius: 8px; }
-        .pf-view { font-size: 0.7rem; }
-        .qv-media { height: 220px; }
-        .qv-name { font-size: 1.1rem; }
-        .qv-price { font-size: 1.25rem; }
+        .pf-section { padding: 0.9rem 0.75rem 1.6rem; }
+        .pf-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+        .pf-card { padding: 0.45rem 0.45rem 0.65rem; border-radius: 12px; }
+        .pf-media { height: 120px; padding: 0.45rem; font-size: 1.6rem; }
+        .pf-card .wishlist-btn { width: 28px; height: 28px; top: 0.5rem; right: 0.5rem; }
+        .pf-sale-chip, .pf-badge { top: 0.5rem; left: 0.5rem; font-size: 0.56rem; padding: 0.15rem 0.4rem; }
+        .pf-cat { margin-top: 0.45rem; font-size: 0.56rem; }
+        .pf-name { font-size: 0.76rem; min-height: 2.1em; }
+        .pf-size { font-size: 0.62rem; margin-bottom: 0.4rem; }
+        .pf-price { font-size: 0.82rem; }
+        .pf-price-old { font-size: 0.6rem; }
+        .pf-rating { font-size: 0.62rem; }
+        .pf-actions { gap: 0.25rem; margin-top: 0.5rem; }
+        .pf-btn { padding: 0.4rem 0.2rem; font-size: 0.66rem; border-radius: 7px; }
+        .pf-view { font-size: 0.66rem; padding: 0 0.4rem; }
+        .pf-view span { display: none; }  /* icon only on tablet/phone */
+        .qv-media { height: 200px; }
+        .qv-name { font-size: 1.05rem; }
+        .qv-price { font-size: 1.15rem; }
     }
 
     @media (max-width: 480px) {
-        .pf-section { padding: 0.85rem 0.6rem 1.5rem; }
-        .pf-head { margin-bottom: 0.75rem; }
-        .pf-title { font-size: 0.82rem; }
-        .pf-viewall { font-size: 0.76rem; }
-        .pf-tools { gap: 0.5rem; margin-bottom: 0.8rem; }
-        .pf-chip { font-size: 0.72rem; padding: 0.3rem 0.75rem; }
-        .pf-sort { font-size: 0.72rem; }
-        .pf-sort select { font-size: 0.72rem; padding: 0.3rem 0.5rem; }
-        .pf-grid { gap: 0.55rem; }
-        .pf-media { height: 120px; padding: 0.45rem; }
-        .pf-name { font-size: 0.78rem; }
-        .pf-size { display: none; } /* saves vertical space on tiny screens */
-        .pf-actions { grid-template-columns: 1fr; }
-        .pf-buy { order: -1; }
-        .pf-view { grid-column: 1 / -1; }
-        .pf-btn { padding: 0.48rem 0.3rem; font-size: 0.72rem; }
-        .pf-more button { font-size: 0.78rem; padding: 0.52rem 1.25rem; }
-        .qv-media { height: 180px; font-size: 2.2rem; }
+        .pf-section { padding: 0.75rem 0.55rem 1.4rem; }
+        .pf-head { margin-bottom: 0.6rem; }
+        .pf-title { font-size: 0.8rem; }
+        .pf-viewall { font-size: 0.74rem; }
+        .pf-tools { gap: 0.4rem; margin-bottom: 0.7rem; }
+        .pf-chip { font-size: 0.7rem; padding: 0.28rem 0.7rem; }
+        .pf-sort { font-size: 0.7rem; }
+        .pf-sort select { font-size: 0.7rem; padding: 0.28rem 0.45rem; }
+        .pf-grid { gap: 0.5rem; }
+        .pf-media { height: 105px; padding: 0.4rem; }
+        .pf-name { font-size: 0.72rem; }
+        .pf-size { display: none; }
+        .pf-btn { padding: 0.38rem 0.15rem; font-size: 0.62rem; }
+        .pf-view { padding: 0 0.35rem; font-size: 0.62rem; }
+        .pf-more button { font-size: 0.74rem; padding: 0.48rem 1.15rem; }
+        .qv-media { height: 170px; font-size: 2rem; }
         .qv-actions { flex-wrap: wrap; }
         .qv-actions .pf-btn { flex: 1 1 100%; order: 2; }
-        .qv-actions .wishlist-btn { order: 1; width: 40px; height: 40px; }
+        .qv-actions .wishlist-btn { order: 1; width: 38px; height: 38px; }
     }
 
     @media (max-width: 360px) {
-        .pf-media { height: 105px; }
-        .pf-name { font-size: 0.74rem; }
-        .pf-price { font-size: 0.82rem; }
-        .pf-rating { display: none; } /* keeps price row clean on very small screens */
+        .pf-media { height: 95px; }
+        .pf-name { font-size: 0.68rem; }
+        .pf-price { font-size: 0.76rem; }
+        .pf-rating { display: none; }
+        .pf-btn { font-size: 0.58rem; }
+        .pf-view { font-size: 0.58rem; }
     }
 </style>
 
@@ -366,7 +389,7 @@
                         data-price="{{ sale_price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                         data-size="{{ p.size_list|join:' / ' }}">
-                    <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>Add to cart
+                    <i class="fa-solid fa-bag-shopping me-1" aria-hidden="true"></i>Add
                 </button>
                 <button type="button" class="pf-btn pf-buy" data-buy-now
                         {% if p.is_on_hold %}disabled{% endif %}
@@ -374,10 +397,10 @@
                         data-price="{{ sale_price|unlocalize }}"
                         data-image="{% if p.image %}{{ p.image.url }}{% endif %}"
                         data-size="{{ p.size_list|join:' / ' }}">
-                    Buy now
+                    Buy
                 </button>
-                <button type="button" class="pf-view" data-quick-view>
-                    <i class="fa-regular fa-eye me-1" aria-hidden="true"></i>Quick view
+                <button type="button" class="pf-view" data-quick-view aria-label="Quick view {{ p.name }}">
+                    <i class="fa-regular fa-eye" aria-hidden="true"></i><span>Quick view</span>
                 </button>
             </div>
         </article>
