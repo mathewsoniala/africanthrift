@@ -131,22 +131,55 @@
         .solex-nav .navbar-toggler { border: 0; padding: 0.25rem 0.4rem; }
         .solex-nav .navbar-toggler:focus { box-shadow: 0 0 0 3px rgba(34, 177, 76, 0.25); }
 
+        /* ---------- Mobile menu as floating dropdown ---------- */
         @media (max-width: 991.98px) {
+            .solex-nav {
+                position: relative;
+            }
             .solex-nav .container-fluid {
                 flex-wrap: nowrap;
                 gap: 0.5rem;
             }
+
+            /* Take the collapse out of normal flow and make it a floating panel */
             .solex-nav .navbar-collapse {
-                padding: 0.65rem 0 0.5rem;
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                z-index: 1050;
+                background: #fff;
                 border-top: 1px solid var(--solex-border);
-                margin-top: 0.55rem;
+                border-bottom: 1px solid var(--solex-border);
+                box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+                padding: 0.5rem 0.75rem 0.75rem;
+                max-height: calc(100vh - 100px);
+                overflow-y: auto;
+            }
+
+            /* When Bootstrap toggles .show, it becomes visible as a dropdown */
+            .solex-nav .navbar-collapse:not(.show) {
+                display: none;
+            }
+            .solex-nav .navbar-collapse.show {
+                display: block;
+            }
+
+            .solex-nav .navbar-nav {
+                gap: 0.1rem;
             }
             .solex-nav .nav-link {
-                padding: 0.55rem 0.25rem;
-                font-size: 0.92rem;
+                padding: 0.65rem 0.5rem;
+                font-size: 0.95rem;
+                border-bottom: 1px solid #f2f2f2;
             }
-            .solex-search { max-width: 100%; margin-top: 0.65rem; }
+            .solex-nav .nav-item:last-child .nav-link { border-bottom: 0; }
             .solex-nav .nav-link.active::after { display: none; }
+
+            .solex-search {
+                max-width: 100%;
+                margin-top: 0.5rem;
+            }
         }
 
         @media (max-width: 575.98px) {
@@ -178,19 +211,6 @@
                 top: -3px;
                 right: -5px;
             }
-
-            .solex-nav .navbar-collapse {
-                padding: 0.5rem 0 0.4rem;
-            }
-            .solex-nav .navbar-nav {
-                gap: 0.15rem;
-            }
-            .solex-nav .nav-link {
-                padding: 0.6rem 0.35rem;
-                font-size: 0.9rem;
-                border-bottom: 1px solid #f2f2f2;
-            }
-            .solex-nav .nav-item:last-child .nav-link { border-bottom: 0; }
 
             .solex-search input { height: 36px; font-size: 0.85rem; }
             .solex-search button { height: 36px; width: 36px; }
@@ -1343,13 +1363,12 @@
     });
 </script>
 
-<!-- Auto-collapse navbar on link click (phone) -->
+<!-- Auto-collapse navbar dropdown on link click / outside click -->
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         var menu = document.getElementById('solexMenu');
         if (!menu) return;
 
-        // Close menu when a nav link is tapped
         menu.querySelectorAll('.nav-link').forEach(function (link) {
             link.addEventListener('click', function () {
                 if (menu.classList.contains('show')) {
@@ -1358,7 +1377,6 @@
             });
         });
 
-        // Close menu when clicking/tapping outside the menu or toggler
         document.addEventListener('click', function (e) {
             if (!menu.classList.contains('show')) return;
             var toggle = document.querySelector('.navbar-toggler');
