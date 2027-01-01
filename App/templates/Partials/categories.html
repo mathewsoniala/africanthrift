@@ -1,272 +1,183 @@
 {% load static %}
-{# Expects from the view: "brands" and optionally "active_brand". Renders nothing if there are no brands. #}
 
-{% if brands %}
 <style>
-    .brands-section {
-        border-bottom: 1px solid #ececec;
+    .cat-section {
+        padding: 1rem 1rem 1.25rem;
         max-width: 1200px;
         margin: 1rem auto;
-        padding: 1.25rem 1rem 1.5rem;
         font-family: system-ui, sans-serif;
     }
 
-    /* Heading row: "TOP BRANDS" left, link right */
-    .brands-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-        flex-wrap: wrap;
-    }
-
-    .brands-title {
-        margin: 0;
-        font-size: 0.9rem;
+    .cat-title {
+        margin: 0 0 0.6rem;
+        font-size: 0.85rem;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         color: #111;
     }
 
-    .brands-viewall {
-        font-size: 0.85rem;
-        color: #111;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-    .brands-viewall:hover { color: #22b14c; text-decoration: underline; }
-
-    /* Scrolling strip */
-    .brands-wrap { position: relative; }
-
-    .brands-scroller {
+    /* Swipeable row on phones/tablets; 7 columns on desktop */
+    .cat-list {
+        list-style: none;
+        margin: 0;
+        padding: 0 0 0.4rem;
         display: flex;
+        gap: 0.6rem;
         overflow-x: auto;
         scroll-snap-type: x mandatory;
         scrollbar-width: none;
         -ms-overflow-style: none;
-        gap: 0.25rem;
-        padding: 0.25rem 0;
     }
-    .brands-scroller::-webkit-scrollbar { display: none; }
-    .brands-scroller:focus-visible {
-        outline: 2px solid #22b14c;
-        outline-offset: 2px;
+    .cat-list::-webkit-scrollbar { display: none; }
+
+    /* Desktop default: 8 per row */
+    .cat-list > li {
+        flex: 0 0 calc(100% / 8);
+        min-width: 0;
+        scroll-snap-align: start;
     }
 
-    /* Each brand cell:
-       - Desktop: ~7 per row
-       - Tablet: ~4 per row
-       - Phone: ~3 per row
-       Never narrower than 96px so it doesn't collapse into nothing. */
-    .brand-item {
-        position: relative;
-        flex: 0 0 calc(100% / 7);
-        min-width: 120px;
-        height: 80px;
-        padding: 0 0.4rem;
+    @media (min-width: 992px) {
+        .cat-list {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            overflow: visible;
+            padding-bottom: 0;
+            gap: 0.75rem;
+        }
+        .cat-list > li { flex: initial; }
+    }
+
+    /* Compact card */
+    .cat-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        height: 100%;
+        padding: 0.7rem 0.5rem 0.6rem;
+        border-radius: 0.85rem;
+        background: #f4f4f4;
+        color: #111;
+        text-decoration: none;
+        transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+        min-width: 0;
+    }
+
+    .cat-card:hover,
+    .cat-card:focus-visible {
+        background: #fff;
+        color: #111;
+        transform: translateY(-3px);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+    }
+
+    .cat-card:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
+
+    /* Fixed image area so cards align */
+    .cat-img {
+        width: 100%;
+        height: 70px;
         display: flex;
         align-items: center;
         justify-content: center;
-        scroll-snap-align: start;
-        text-decoration: none;
-        color: #111;
-        transition: transform 0.2s ease;
+        margin-bottom: 0.55rem;
     }
 
-    .brand-item:hover { transform: translateY(-3px); }
-
-    .brand-item img {
-        display: block;
-        width: 100%;
-        max-width: 130px;
-        height: 48px;
+    .cat-img img {
+        max-width: 100%;
+        max-height: 100%;
         object-fit: contain;
-        filter: grayscale(1);
-        opacity: 0.9;
-        transition: filter 0.2s ease, opacity 0.2s ease;
+        transition: transform 0.25s ease;
     }
 
-    .brand-item:hover img,
-    .brand-item:focus-visible img,
-    .brand-item.is-active img {
-        filter: none;
-        opacity: 1;
+    .cat-card:hover .cat-img img { transform: scale(1.05); }
+
+    .cat-placeholder {
+        font-size: 1.8rem;
+        color: #b9b9b9;
     }
 
-    .brand-item.is-active::after {
-        content: "";
-        position: absolute;
-        left: 25%;
-        right: 25%;
-        bottom: 4px;
-        height: 3px;
-        border-radius: 2px;
-        background: #22b14c;
-    }
-
-    .brand-item:focus-visible { outline: 2px solid #22b14c; outline-offset: -2px; }
-
-    .brand-name {
-        font-weight: 800;
-        font-size: 0.95rem;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+    .cat-label {
+        font-size: 0.78rem;
+        font-weight: 700;
         text-align: center;
         line-height: 1.2;
     }
 
-    /* Round arrow buttons — hidden on touch/phones since users swipe */
-    .brands-nav {
-        position: absolute;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 2;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        border: 1px solid #dcdcdc;
-        background: #fff;
-        color: #111;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.75rem;
-        transition: background-color 0.2s ease, color 0.2s ease;
-    }
-    .brands-nav:hover { background: #111; color: #fff; }
-    .brands-nav:focus-visible { outline: 2px solid #22b14c; outline-offset: 2px; }
-    .brands-nav.prev { left: -4px; }
-    .brands-nav.next { right: -4px; }
-
-    /* ---------- Responsive ---------- */
+    /* Tablet: 6 per row */
     @media (max-width: 992px) {
-        .brand-item {
-            flex: 0 0 calc(100% / 5);
-            min-width: 110px;
-            height: 74px;
-        }
-        .brand-item img { height: 44px; max-width: 115px; }
+        .cat-list > li { flex: 0 0 calc(100% / 6); }
+        .cat-img { height: 64px; }
     }
 
+    /* Phone: exactly 5 per row */
     @media (max-width: 768px) {
-        .brands-section { padding: 1rem 0.75rem 1.25rem; }
-        .brand-item {
-            flex: 0 0 calc(100% / 4);
-            min-width: 100px;
-            height: 68px;
-            padding: 0 0.3rem;
+        .cat-section { padding: 0.9rem 0.75rem 1.1rem; }
+        .cat-list { gap: 0.4rem; }
+        .cat-list > li {
+            flex: 0 0 calc(100% / 5);
+            min-width: 0;
         }
-        .brand-item img { height: 40px; max-width: 100px; }
-        .brand-name { font-size: 0.85rem; }
+        .cat-card { padding: 0.55rem 0.35rem 0.5rem; border-radius: 0.7rem; }
+        .cat-img { height: 52px; margin-bottom: 0.4rem; }
+        .cat-label { font-size: 0.68rem; }
+        .cat-placeholder { font-size: 1.4rem; }
     }
 
+    /* Small phones: still 5 per row, tighter */
     @media (max-width: 480px) {
-        .brands-section { padding: 0.75rem 0.6rem 1rem; }
-        .brands-head { margin-bottom: 0.5rem; }
-        .brands-title { font-size: 0.82rem; }
-        .brands-viewall { font-size: 0.78rem; }
-
-        .brand-item {
-            flex: 0 0 calc(100% / 3);
-            min-width: 88px;
-            height: 62px;
-            padding: 0 0.25rem;
+        .cat-section { padding: 0.75rem 0.5rem 0.9rem; }
+        .cat-title { font-size: 0.78rem; }
+        .cat-list { gap: 0.3rem; }
+        .cat-list > li {
+            flex: 0 0 calc(100% / 5);
+            min-width: 0;
         }
-        .brand-item img { height: 36px; max-width: 88px; }
-        .brand-name { font-size: 0.78rem; }
+        .cat-card { padding: 0.45rem 0.25rem 0.4rem; border-radius: 0.65rem; }
+        .cat-img { height: 44px; margin-bottom: 0.3rem; }
+        .cat-label { font-size: 0.62rem; }
+        .cat-placeholder { font-size: 1.2rem; }
+    }
 
-        /* Hide arrows on phone — swipe is natural */
-        .brands-nav { display: none; }
+    /* Very small phones: keep 5 per row */
+    @media (max-width: 340px) {
+        .cat-img { height: 38px; }
+        .cat-label { font-size: 0.58rem; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .brand-item, .brand-item img, .brands-nav { transition: none; }
-        .brand-item:hover { transform: none; }
+        .cat-card, .cat-img img { transition: none; }
+        .cat-card:hover, .cat-card:focus-visible { transform: none; }
+        .cat-card:hover .cat-img img { transform: none; }
     }
 </style>
 
-<section id="brands" class="brands-section" aria-labelledby="brandsTitle">
+<section id="categories" class="cat-section" aria-labelledby="catTitle">
     <div class="container">
+        <h2 class="cat-title" id="catTitle">Shop by Category</h2>
 
-        <div class="brands-head">
-            <h2 class="brands-title" id="brandsTitle">Top Brands</h2>
-            {% if active_brand %}
-                <a href="{% url 'home' %}#products" class="brands-viewall fw-bolder">Clear filter ({{ active_brand.name }})</a>
-            {% else %}
-                <a href="#products" class="brands-viewall">View all products</a>
-            {% endif %}
-        </div>
-
-        <div class="brands-wrap">
-            <button type="button" class="brands-nav prev" id="brandsPrev" aria-label="Previous brands" hidden>
-                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-            </button>
-
-            <div class="brands-scroller" id="brandsScroller" tabindex="0" role="list" aria-label="Brands">
-
-                {% for b in brands %}
-                <a href="{{ b.get_absolute_url }}"
-                   class="brand-item{% if active_brand and active_brand.pk == b.pk %} is-active{% endif %}"
-                   role="listitem"
-                   {% if active_brand and active_brand.pk == b.pk %} aria-current="true" {% endif %}>
-                    {% if b.logo %}
-                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="130" height="48" loading="lazy"
-                         onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
-                    <span class="brand-name" hidden>{{ b.name }}</span>
-                    {% else %}
-                    <span class="brand-name">{{ b.name }}</span>
-                    {% endif %}
+        <ul class="cat-list">
+            {% for c in categories %}
+            <li>
+                <a href="{% url 'home' %}?category={{ c.slug }}#products" class="cat-card"
+                   {% if active_category and active_category.pk == c.pk %}aria-current="true"{% endif %}>
+                    <span class="cat-img">
+                        {% if c.image %}
+                            <img src="{{ c.image.url }}" alt="" width="140" height="96" loading="lazy"
+                                 onerror="this.hidden=true; this.nextElementSibling.hidden=false;">
+                            <i class="fa-solid fa-shoe-prints cat-placeholder" hidden aria-hidden="true"></i>
+                        {% else %}
+                            <i class="fa-solid fa-shoe-prints cat-placeholder" aria-hidden="true"></i>
+                        {% endif %}
+                    </span>
+                    <span class="cat-label">{{ c.name }}</span>
                 </a>
-                {% endfor %}
-
-            </div>
-
-            <button type="button" class="brands-nav next" id="brandsNext" aria-label="Next brands">
-                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-            </button>
-        </div>
-
+            </li>
+            {% empty %}
+            <li class="text-muted small">No categories yet.</li>
+            {% endfor %}
+        </ul>
     </div>
 </section>
-
-<script>
-    (function () {
-        var scroller = document.getElementById('brandsScroller');
-        var prev = document.getElementById('brandsPrev');
-        var next = document.getElementById('brandsNext');
-
-        // Bail out if elements don't exist
-        if (!scroller || !prev || !next) return;
-
-        function update() {
-            var max = scroller.scrollWidth - scroller.clientWidth - 2;
-            prev.hidden = scroller.scrollLeft <= 2;
-            next.hidden = scroller.scrollLeft >= max;
-        }
-
-        function step(direction) {
-            var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            scroller.scrollBy({
-                left: direction * scroller.clientWidth * 0.8,
-                behavior: reduce ? 'auto' : 'smooth'
-            });
-        }
-
-        prev.addEventListener('click', function () { step(-1); });
-        next.addEventListener('click', function () { step(1); });
-        scroller.addEventListener('scroll', update, { passive: true });
-        window.addEventListener('resize', update);
-        update();
-
-        var active = scroller.querySelector('.is-active');
-        if (active) {
-            scroller.scrollLeft = Math.max(0, active.offsetLeft - scroller.clientWidth / 2 + active.clientWidth / 2);
-            update();
-        }
-    })();
-</script>
-{% endif %}

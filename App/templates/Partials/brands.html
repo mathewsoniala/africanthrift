@@ -7,7 +7,7 @@
         border-bottom: 1px solid #ececec;
         max-width: 1200px;
         margin: 1rem auto;
-        padding: 1.25rem 1rem 1.5rem;
+        padding: 1rem 1rem 1.25rem;
         font-family: system-ui, sans-serif;
     }
 
@@ -16,13 +16,13 @@
         justify-content: space-between;
         align-items: baseline;
         gap: 0.5rem;
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.6rem;
         flex-wrap: wrap;
     }
 
     .brands-title {
         margin: 0;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
@@ -30,7 +30,7 @@
     }
 
     .brands-viewall {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         color: #111;
         text-decoration: none;
         white-space: nowrap;
@@ -45,8 +45,8 @@
         scroll-snap-type: x mandatory;
         scrollbar-width: none;
         -ms-overflow-style: none;
-        gap: 0.25rem;
-        padding: 0.25rem 0;
+        gap: 0.15rem;
+        padding: 0.15rem 0;
     }
     .brands-scroller::-webkit-scrollbar { display: none; }
     .brands-scroller:focus-visible {
@@ -54,12 +54,13 @@
         outline-offset: 2px;
     }
 
+    /* Desktop: 8 per row */
     .brand-item {
         position: relative;
-        flex: 0 0 calc(100% / 7);
-        min-width: 120px;
-        height: 80px;
-        padding: 0 0.4rem;
+        flex: 0 0 calc(100% / 8);
+        min-width: 96px;
+        height: 64px;
+        padding: 0 0.25rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -69,13 +70,13 @@
         transition: transform 0.2s ease;
     }
 
-    .brand-item:hover { transform: translateY(-3px); }
+    .brand-item:hover { transform: translateY(-2px); }
 
     .brand-item img {
         display: block;
         width: 100%;
-        max-width: 130px;
-        height: 48px;
+        max-width: 96px;
+        height: 38px;
         object-fit: contain;
         filter: grayscale(1);
         opacity: 0.9;
@@ -94,8 +95,8 @@
         position: absolute;
         left: 25%;
         right: 25%;
-        bottom: 4px;
-        height: 3px;
+        bottom: 3px;
+        height: 2px;
         border-radius: 2px;
         background: #22b14c;
     }
@@ -104,14 +105,13 @@
 
     .brand-name {
         font-weight: 800;
-        font-size: 0.95rem;
+        font-size: 0.8rem;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         text-align: center;
-        line-height: 1.2;
+        line-height: 1.15;
     }
 
-    /* Force hidden to actually hide, even if Bootstrap or another rule sets display */
     .brand-name[hidden],
     .brand-item img[hidden] {
         display: none !important;
@@ -122,8 +122,8 @@
         top: 50%;
         transform: translateY(-50%);
         z-index: 2;
-        width: 32px;
-        height: 32px;
+        width: 30px;
+        height: 30px;
         border-radius: 50%;
         border: 1px solid #dcdcdc;
         background: #fff;
@@ -132,7 +132,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
+        font-size: 0.7rem;
         transition: background-color 0.2s ease, color 0.2s ease;
     }
     .brands-nav:hover { background: #111; color: #fff; }
@@ -140,43 +140,57 @@
     .brands-nav.prev { left: -4px; }
     .brands-nav.next { right: -4px; }
 
+    /* ---------- Responsive ---------- */
+
+    /* Tablet: 6 per row */
     @media (max-width: 992px) {
         .brand-item {
-            flex: 0 0 calc(100% / 5);
-            min-width: 110px;
-            height: 74px;
+            flex: 0 0 calc(100% / 6);
+            min-width: 90px;
+            height: 60px;
         }
-        .brand-item img { height: 44px; max-width: 115px; }
+        .brand-item img { height: 34px; max-width: 88px; }
     }
 
+    /* Phone: exactly 5 per row */
     @media (max-width: 768px) {
-        .brands-section { padding: 1rem 0.75rem 1.25rem; }
+        .brands-section { padding: 0.9rem 0.75rem 1.1rem; }
         .brand-item {
-            flex: 0 0 calc(100% / 4);
-            min-width: 100px;
-            height: 68px;
-            padding: 0 0.3rem;
+            flex: 0 0 calc(100% / 5);
+            min-width: 0;              /* let 5 items fit any phone width */
+            height: 56px;
+            padding: 0 0.15rem;
         }
-        .brand-item img { height: 40px; max-width: 100px; }
-        .brand-name { font-size: 0.85rem; }
+        .brand-item img { height: 28px; max-width: 100%; }
+        .brand-name { font-size: 0.66rem; }
     }
 
+    /* Small phones: still 5 per row, tighter */
     @media (max-width: 480px) {
-        .brands-section { padding: 0.75rem 0.6rem 1rem; }
-        .brands-head { margin-bottom: 0.5rem; }
-        .brands-title { font-size: 0.82rem; }
-        .brands-viewall { font-size: 0.78rem; }
+        .brands-section { padding: 0.75rem 0.5rem 0.9rem; }
+        .brands-head { margin-bottom: 0.4rem; }
+        .brands-title { font-size: 0.78rem; }
+        .brands-viewall { font-size: 0.74rem; }
 
         .brand-item {
-            flex: 0 0 calc(100% / 3);
-            min-width: 88px;
-            height: 62px;
-            padding: 0 0.25rem;
+            flex: 0 0 calc(100% / 5);
+            min-width: 0;
+            height: 52px;
+            padding: 0 0.1rem;
         }
-        .brand-item img { height: 36px; max-width: 88px; }
-        .brand-name { font-size: 0.78rem; }
+        .brand-item img { height: 24px; max-width: 100%; }
+        .brand-name { font-size: 0.6rem; }
 
         .brands-nav { display: none; }
+    }
+
+    /* Very small phones: keep 5 per row */
+    @media (max-width: 340px) {
+        .brand-item {
+            height: 48px;
+        }
+        .brand-item img { height: 22px; }
+        .brand-name { font-size: 0.56rem; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -210,7 +224,7 @@
                    role="listitem"
                    {% if active_brand and active_brand.pk == b.pk %} aria-current="true" {% endif %}>
                     {% if b.logo %}
-                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="130" height="48" loading="lazy"
+                    <img src="{{ b.logo.url }}" alt="{{ b.name }}" width="96" height="38" loading="lazy"
                          onerror="this.style.display='none'; this.nextElementSibling.hidden=false;">
                     <span class="brand-name" hidden>{{ b.name }}</span>
                     {% else %}

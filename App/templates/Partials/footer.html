@@ -5,18 +5,21 @@
         background: #111;
         color: #fff;
         margin-top: 3rem;
-        padding: 2.5rem 1rem 1.25rem;
+        padding: 2.25rem 1rem 1.1rem;
         font-family: system-ui, sans-serif;
     }
+
+    /* Main grid: first row (brand + links + newsletter) */
     .footer-inner {
         max-width: 1200px;
         margin: 0 auto;
         display: grid;
         grid-template-columns: 1.4fr 1fr 1fr 1fr 1.6fr;
         gap: 2rem;
+        padding-bottom: 2rem;
     }
 
-    /* brand */
+    /* Brand */
     .footer-logo {
         font-size: 1.4rem;
         font-weight: 800;
@@ -49,7 +52,7 @@
     }
     .socials svg { width: 16px; height: 16px; }
 
-    /* link columns */
+    /* Link columns */
     .footer-col h5 {
         margin: 0 0 0.9rem;
         font-size: 0.75rem;
@@ -63,29 +66,28 @@
         margin: 0;
         padding: 0;
     }
-    .footer-col li { margin-bottom: 0.6rem; }
+    .footer-col li { margin-bottom: 0.55rem; }
     .footer-col a {
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         color: #b5b5b5;
         text-decoration: none;
         transition: color .2s;
     }
     .footer-col a:hover { color: #c6f21b; }
 
-    /* Fix: your Shop column uses Bootstrap .nav-link which adds heavy padding */
     .footer-col .nav-link {
         padding: 0 !important;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         color: #b5b5b5;
     }
     .footer-col .nav-link:hover { color: #c6f21b; }
 
-    /* newsletter */
+    /* Newsletter */
     .newsletter p {
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         line-height: 1.5;
         color: #b5b5b5;
-        margin: 0 0 1rem;
+        margin: 0 0 0.9rem;
     }
 
     .newsletter-form {
@@ -101,46 +103,49 @@
     .newsletter-form input {
         flex: 1;
         min-width: 0;
-        padding: 0.8rem 0.9rem;
+        padding: 0.75rem 0.85rem;
         background: transparent;
         border: 0;
         outline: 0;
         color: #fff;
-        font-size: 0.85rem;
+        font-size: 0.82rem;
     }
     .newsletter-form input::placeholder { color: #777; }
     .newsletter-form button {
-        width: 46px;
+        width: 44px;
         flex-shrink: 0;
         border: 0;
         background: #c6f21b;
         color: #111;
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: 700;
         cursor: pointer;
         transition: background .2s;
     }
     .newsletter-form button:hover { background: #d8ff3a; }
 
-    /* bottom bar */
+    /* ---------- Second row: bottom bar ---------- */
     .footer-bottom {
         max-width: 1200px;
-        margin: 2.5rem auto 0;
-        padding-top: 1.25rem;
+        margin: 0 auto;
+        padding-top: 1rem;
         border-top: 1px solid #262626;
         font-size: 0.78rem;
         color: #777;
         display: flex;
         justify-content: space-between;
+        align-items: center;
         flex-wrap: wrap;
         gap: 0.5rem;
     }
 
     /* ---------- Responsive ---------- */
+
+    /* Tablet: 3 columns for links, brand + newsletter full width */
     @media (max-width: 992px) {
         .footer-inner {
             grid-template-columns: repeat(3, 1fr);
-            gap: 1.5rem;
+            gap: 1.5rem 1rem;
         }
         .footer-brand,
         .newsletter {
@@ -150,42 +155,59 @@
         .newsletter-form { max-width: 420px; }
     }
 
+    /* Phone: two rows of content — brand on top, then links + newsletter */
     @media (max-width: 640px) {
         .footer { padding: 2rem 1rem 1rem; }
+
         .footer-inner {
             grid-template-columns: repeat(2, 1fr);
-            gap: 1.25rem 1rem;
+            gap: 1.25rem 0.9rem;
+            padding-bottom: 1.5rem;
         }
-        .footer-brand,
-        .newsletter {
+
+        /* Row 1: brand full width, centered */
+        .footer-brand {
             grid-column: 1 / -1;
+            text-align: center;
         }
-        .footer-brand { text-align: center; }
         .footer-brand img { margin: 0 auto; }
-        .footer-logo { font-size: 1.25rem; }
+        .footer-logo { font-size: 1.25rem; margin: 0.6rem 0; }
         .footer-about {
             max-width: none;
             margin-left: auto;
             margin-right: auto;
         }
         .socials { justify-content: center; }
-        .newsletter p { text-align: center; }
-        .newsletter-form {
-            max-width: none;
-            margin-left: auto;
-            margin-right: auto;
-        }
+
+        /* Row 2: Shop + Customer Care side by side */
+        .footer-col h5 { margin-bottom: 0.65rem; }
+        .footer-col a { font-size: 0.8rem; }
+
+        /* Row 3: Company + Newsletter side by side */
+        .newsletter { grid-column: auto; }
+        .newsletter p { text-align: left; }
+        .newsletter-form { max-width: 100%; }
+
+        /* Second full row: bottom bar stacked */
         .footer-bottom {
             flex-direction: column;
+            align-items: center;
             text-align: center;
             gap: 0.35rem;
-            margin-top: 1.75rem;
+            margin-top: 1.25rem;
+            padding-top: 0.9rem;
         }
     }
 
+    /* Very small phones: single column links, still 2+ rows */
     @media (max-width: 360px) {
         .footer-inner { grid-template-columns: 1fr; }
-        .footer-col h5 { margin-bottom: 0.6rem; }
+        .footer-col h5 { margin-bottom: 0.5rem; }
+        .footer-col li { margin-bottom: 0.45rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .socials a, .newsletter-form button, .footer-col a { transition: none; }
     }
 </style>
 
@@ -278,6 +300,7 @@
 
   </div>
 
+  <!-- Second row: bottom bar -->
   <div class="footer-bottom">
     <span>&copy; {% now "Y" %} Africanthrift_254. All rights reserved.</span>
     <span>Privacy Policy &middot; Terms of Service</span>
