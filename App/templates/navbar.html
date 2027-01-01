@@ -141,7 +141,6 @@
                 gap: 0.5rem;
             }
 
-            /* Take the collapse out of normal flow and make it a floating panel */
             .solex-nav .navbar-collapse {
                 position: absolute;
                 top: 100%;
@@ -157,7 +156,6 @@
                 overflow-y: auto;
             }
 
-            /* When Bootstrap toggles .show, it becomes visible as a dropdown */
             .solex-nav .navbar-collapse:not(.show) {
                 display: none;
             }
@@ -385,7 +383,9 @@
             .profile-links { grid-template-columns: 1fr; }
         }
 
-        /* Cart Modal */
+        /* =====================================================
+           Cart Modal (redesigned — no quantity stepper)
+           ===================================================== */
         #cartModal .modal-dialog {
             position: fixed;
             top: 0;
@@ -450,73 +450,81 @@
             background: #22b14c;
             transition: width 0.3s ease;
         }
-        .cart-list { list-style: none; margin: 0; padding: 0; }
+
+        .cart-list {
+            list-style: none;
+            margin: 0;
+            padding: 0.75rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
         .cart-item {
             display: grid;
-            grid-template-columns: 76px 1fr auto;
-            gap: 0.9rem;
-            padding: 1rem 1.25rem;
-            border-bottom: 1px solid #f0f0f0;
+            grid-template-columns: 68px 1fr auto;
+            gap: 0.85rem;
+            align-items: center;
+            padding: 0.75rem;
+            border: 1px solid #eef0f2;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
         }
         .cart-thumb {
-            width: 76px;
-            height: 76px;
-            border-radius: 0.75rem;
-            background: #f4f4f4;
+            width: 68px;
+            height: 68px;
+            border-radius: 10px;
+            background: #f4f6f8;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
             color: #b9b9b9;
-            font-size: 1.6rem;
+            font-size: 1.4rem;
+            flex-shrink: 0;
         }
         .cart-thumb img { width: 100%; height: 100%; object-fit: contain; }
         .cart-info { min-width: 0; }
         .cart-name {
             margin: 0;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             font-weight: 700;
             color: #111;
             overflow: hidden;
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
+            line-height: 1.25;
         }
-        .cart-meta { margin: 0.15rem 0 0.55rem; font-size: 0.8rem; color: #777; }
-        .cart-qty {
-            display: inline-flex;
-            align-items: center;
-            border: 1px solid #dcdcdc;
-            border-radius: 50rem;
-            overflow: hidden;
+        .cart-meta {
+            margin: 0.25rem 0 0;
+            font-size: 0.78rem;
+            color: #777;
         }
-        .qty-btn {
-            width: 30px;
-            height: 30px;
-            border: 0;
-            background: transparent;
-            font-size: 0.7rem;
-            color: #111;
-        }
-        .qty-btn:hover { background: #f1f1f1; }
-        .qty-btn:disabled { color: #bbb; background: transparent; cursor: not-allowed; }
-        .qty-btn:focus-visible, .cart-remove:focus-visible { outline: 2px solid #22b14c; outline-offset: 1px; }
-        .qty-val { min-width: 28px; text-align: center; font-size: 0.85rem; font-weight: 700; }
         .cart-right {
             display: flex;
             flex-direction: column;
             align-items: flex-end;
-            justify-content: space-between;
+            gap: 0.35rem;
+        }
+        .cart-line-price {
+            font-weight: 800;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            color: #111;
         }
         .cart-remove {
             border: 0;
             background: transparent;
             color: #9a9a9a;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             padding: 0.2rem;
+            border-radius: 50%;
+            transition: color 0.2s ease, background-color 0.2s ease;
         }
-        .cart-remove:hover { color: #e5231b; }
-        .cart-line-price { font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
+        .cart-remove:hover { color: #e5231b; background: #fdeaea; }
+        .cart-remove:focus-visible { outline: 2px solid #22b14c; outline-offset: 1px; }
+
         .cart-empty {
             text-align: center;
             padding: 4rem 1.5rem;
@@ -524,6 +532,7 @@
         }
         .cart-empty i { font-size: 3rem; color: #cfcfcf; margin-bottom: 1rem; }
         .cart-empty h5 { font-weight: 700; color: #111; }
+
         #cartModal .modal-footer {
             display: block;
             padding: 1.1rem 1.25rem 1.25rem;
@@ -955,15 +964,6 @@
         <div class="cart-info">
             <p class="cart-name"></p>
             <p class="cart-meta"></p>
-            <div class="cart-qty" role="group" aria-label="Quantity">
-                <button type="button" class="qty-btn" data-act="dec" aria-label="Decrease quantity">
-                    <i class="fa-solid fa-minus" aria-hidden="true"></i>
-                </button>
-                <span class="qty-val"></span>
-                <button type="button" class="qty-btn" data-act="inc" aria-label="Increase quantity">
-                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                </button>
-            </div>
         </div>
         <div class="cart-right">
             <button type="button" class="cart-remove" data-act="remove" aria-label="Remove item">
@@ -1031,7 +1031,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         var CURRENCY = 'KES';
         var FREE_SHIPPING_AT = 0;
-        var MAX_QTY = 10;
+        var MAX_QTY = 10; // silent cap if same item is added repeatedly
         var STORAGE_KEY = 'eliteHockeyCart';
 
         var modalEl = document.getElementById('cartModal');
@@ -1083,14 +1083,6 @@
             render();
         }
 
-        function change(key, delta) {
-            var it = items.find(function (x) { return x.key === key; });
-            if (!it) return;
-            it.qty = Math.max(1, Math.min(MAX_QTY, it.qty + delta));
-            save();
-            render();
-        }
-
         function remove(key) {
             items = items.filter(function (x) { return x.key !== key; });
             save();
@@ -1125,10 +1117,8 @@
 
                 row.querySelector('.cart-name').textContent = it.name;
                 row.querySelector('.cart-meta').textContent =
-                    (it.size ? 'Size: ' + it.size + '  |  ' : '') + money.format(it.price);
-                row.querySelector('.qty-val').textContent = it.qty;
-                row.querySelector('[data-act="dec"]').disabled = it.qty <= 1;
-                row.querySelector('[data-act="inc"]').disabled = it.qty >= MAX_QTY;
+                    (it.size ? 'Size: ' + it.size + ' · ' : '') + money.format(it.price) +
+                    (it.qty > 1 ? ' × ' + it.qty : '');
                 row.querySelector('[data-act="remove"]').setAttribute('aria-label', 'Remove ' + it.name);
                 row.querySelector('.cart-line-price').textContent = money.format(it.price * it.qty);
 
@@ -1164,8 +1154,6 @@
             var btn = e.target.closest('[data-act]');
             if (!btn) return;
             var key = btn.closest('.cart-item').dataset.key;
-            if (btn.dataset.act === 'inc') change(key, 1);
-            if (btn.dataset.act === 'dec') change(key, -1);
             if (btn.dataset.act === 'remove') remove(key);
         });
 
@@ -1311,22 +1299,25 @@
             var it = items.find(function (x) { return x.id === id; });
             if (!it) return;
 
-            if (btn.dataset.act === 'remove') remove(id);
+            if (btn.dataset.act === 'remove') {
+                remove(id);
+                return;
+            }
 
             if (btn.dataset.act === 'add') {
                 addToCart(it);
-                btn.textContent = 'Added to cart';
-                btn.classList.add('is-done');
-                setTimeout(function () {
-                    btn.textContent = 'Add to cart';
-                    btn.classList.remove('is-done');
-                }, 1500);
+                // Remove from wishlist immediately after adding to cart
+                remove(id);
             }
         });
 
         document.getElementById('wlAddAll').addEventListener('click', function () {
             if (!window.Cart) return;
             items.forEach(addToCart);
+            // Clear wishlist after adding all to cart
+            items = [];
+            save();
+            render();
             modalEl.addEventListener('hidden.bs.modal', function () { window.Cart.open(); }, { once: true });
             bootstrap.Modal.getOrCreateInstance(modalEl).hide();
         });
