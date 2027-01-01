@@ -301,6 +301,70 @@
         .pf-btn { font-size: 0.58rem; }
         .pf-view { font-size: 0.58rem; }
     }
+
+    /* ---------- Compact quick-view modal on phones only ---------- */
+    @media (max-width: 768px) {
+        #quickViewModal .modal-dialog {
+            margin: 0.5rem;
+            max-width: calc(100% - 1rem);
+            min-height: calc(100% - 1rem);
+            display: flex;
+            align-items: flex-end;
+        }
+        #quickViewModal .modal-content {
+            border-radius: 16px 16px 12px 12px;
+            max-height: 88vh;
+            box-shadow: 0 18px 40px rgba(31, 42, 55, 0.22);
+        }
+        #quickViewModal .modal-header {
+            padding: 0.35rem 0.5rem 0;
+        }
+        #quickViewModal .modal-body {
+            padding: 0.4rem 0.75rem 0.85rem;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        #quickViewModal .row.g-4 { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+        #quickViewModal .col-md-6 { flex: 0 0 100%; max-width: 100%; }
+
+        .qv-media {
+            height: 150px;
+            padding: 0.5rem;
+            font-size: 2rem;
+            border-radius: 10px;
+        }
+        .qv-cat { font-size: 0.58rem; }
+        .qv-name { font-size: 1rem; margin: 0.15rem 0 0.2rem; }
+        .qv-rating { font-size: 0.68rem; }
+        .qv-price { font-size: 1.1rem; margin: 0.3rem 0; }
+        .qv-price-old { font-size: 0.72rem; }
+        .qv-desc { font-size: 0.74rem; margin: 0 0 0.6rem; }
+        .qv-hold { font-size: 0.68rem; padding: 0.3rem 0.5rem; margin-bottom: 0.6rem; }
+        .qv-size-label { font-size: 0.7rem; margin-bottom: 0.25rem; }
+        .qv-size-list { gap: 0.25rem; margin-bottom: 0.7rem; }
+        .qv-size-tag { font-size: 0.66rem; padding: 0.22rem 0.42rem; min-width: 2.4rem; }
+        .qv-size-none { font-size: 0.7rem; }
+        .qv-actions { gap: 0.35rem; }
+        .qv-actions .pf-btn { padding: 0.5rem 0.35rem; font-size: 0.74rem; }
+        .qv-actions .wishlist-btn { width: 36px; height: 36px; }
+    }
+
+    @media (max-width: 480px) {
+        #quickViewModal .modal-dialog {
+            margin: 0.35rem;
+            max-width: calc(100% - 0.7rem);
+            min-height: calc(100% - 0.7rem);
+        }
+        #quickViewModal .modal-content { max-height: 86vh; border-radius: 14px 14px 10px 10px; }
+        #quickViewModal .modal-body { padding: 0.3rem 0.6rem 0.7rem; }
+        .qv-media { height: 130px; font-size: 1.7rem; }
+        .qv-name { font-size: 0.92rem; }
+        .qv-price { font-size: 1rem; }
+        .qv-desc { font-size: 0.7rem; }
+        .qv-actions { flex-wrap: nowrap; }
+        .qv-actions .pf-btn { flex: 1 1 0; order: 0; padding: 0.46rem 0.3rem; font-size: 0.7rem; }
+        .qv-actions .wishlist-btn { order: 0; width: 34px; height: 34px; }
+    }
 </style>
 
 <section id="products" class="pf-section" aria-labelledby="pfTitle">
