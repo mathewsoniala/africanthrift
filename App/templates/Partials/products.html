@@ -453,6 +453,7 @@
         .pf-view { font-size: 0.58rem; }
     }
 
+    /* ---------- Compact quick-view modal on phones only ---------- */
     @media (max-width: 768px) {
         #quickViewModal .modal-dialog {
             margin: 0.5rem;
@@ -677,8 +678,7 @@
     var CURRENCY = 'KES';
     var CHECKOUT_URL = '';
     var grid = document.getElementById('pfGrid');
-    if (!grid || grid.dataset.init) return;
-    grid.dataset.init = '1';
+    if (!grid) return;
 
     var sortEl = document.getElementById('pfSort');
     if (sortEl) {
@@ -693,16 +693,36 @@
     var countEl = document.getElementById('pfCount');
     var moreBtn = document.getElementById('pfMore');
     var viewAllBtn = document.getElementById('pfViewAll');
-    var state = { category: 'all', sort: '{{ request.GET.sort|default:"featured" }}', expanded: false };
+    var state = {
+        category: 'all',
+        sort: '{{ request.GET.sort|default:"featured" }}',
+        expanded: false
+    };
 
     var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
 
-    function shuffle(a) {
-        for (var i = a.length - 1; i > 0; i--) {
+    /* Stable featured order across refreshes (generated once per session/page load) */
+    var FEATURED_ORDER_KEY = 'pf-featured-order-v1';
+    function getFeaturedOrder() {
+        var saved = null;
+        try { saved = JSON.parse(sessionStorage.getItem(FEATURED_ORDER_KEY) || 'null'); } catch (e) { saved = null; }
+        if (Array.isArray(saved) && saved.length === cards.length) return saved;
+        var ids = cards.map(function (c) { return c.dataset.id; });
+        for (var i = ids.length - 1; i > 0; i--) {
             var j = Math.floor(Math.random() * (i + 1));
-            var t = a[i]; a[i] = a[j]; a[j] = t;
+            var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
         }
-        return a;
+        try { sessionStorage.setItem(FEATURED_ORDER_KEY, JSON.stringify(ids)); } catch (e) {}
+        return ids;
+    }
+    var featuredOrder = getFeaturedOrder();
+
+    function byFeaturedOrder(a, b) {
+        var ia = featuredOrder.indexOf(a.dataset.id);
+        var ib = featuredOrder.indexOf(b.dataset.id);
+        if (ia === -1) ia = 999999;
+        if (ib === -1) ib = 999999;
+        return ia - ib;
     }
 
     function buildChips() {
@@ -711,6 +731,7 @@
             var cat = c.dataset.category;
             if (cat && cats.indexOf(cat) === -1) cats.push(cat);
         });
+        if (!chipsEl) return;
         chipsEl.replaceChildren();
         ['all'].concat(cats).forEach(function (cat) {
             var b = document.createElement('button');
@@ -720,7 +741,6 @@
             chipsEl.appendChild(b);
         });
     }
-    buildChips();
 
     var sorters = {
         'latest':     function (a, b) { return Number(b.dataset.index) - Number(a.dataset.index); },
@@ -733,35 +753,56 @@
         var list = cards.filter(function (c) {
             return state.category === 'all' || c.dataset.category === state.category;
         });
-        if (state.sort === 'featured') list = shuffle(list);
+        if (state.sort === 'featured') list.sort(byFeaturedOrder);
         else if (sorters[state.sort]) list.sort(sorters[state.sort]);
 
-        cards.forEach(function (c) { c.hidden = true; });
-        var shown = 0;
+        /* Progressive: compute the visible set BEFORE toggling hidden */
+        var visibleSet = [];
         list.forEach(function (c, i) {
-            grid.appendChild(c);
-            var visible = state.expanded || i < INITIAL;
-            c.hidden = !visible;
-            if (visible) shown++;
+            if (state.expanded || i < INITIAL) visibleSet.push(c);
         });
 
-        countEl.textContent = list.length ? 'Showing ' + shown + ' of ' + list.length + ' shoes' : '';
+        /* Reorder all cards into grid, keep others in DOM but hidden */
+        var visibleIndex = 0;
+        list.forEach(function (c) { grid.appendChild(c); });
+        cards.forEach(function (c) {
+            if (visibleSet.indexOf(c) !== -1) {
+                c.hidden = false;
+                visibleIndex++;
+            } else {
+                c.hidden = true;
+            }
+        });
+
+        if (countEl) {
+            countEl.textContent = list.length
+                ? 'Showing ' + visibleSet.length + ' of ' + list.length + ' shoes'
+                : '';
+        }
+
         var needsMore = list.length > INITIAL;
         if (!needsMore) state.expanded = false;
-        moreBtn.hidden = !needsMore;
-        moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
-        viewAllBtn.hidden = !needsMore;
-        viewAllBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
+
+        if (moreBtn) {
+            moreBtn.hidden = !needsMore;
+            moreBtn.textContent = state.expanded ? 'Show fewer' : 'Show all ' + list.length + ' shoes';
+        }
+        if (viewAllBtn) {
+            viewAllBtn.hidden = !needsMore;
+            viewAllBtn.setAttribute('aria-expanded', state.expanded ? 'true' : 'false');
+        }
     }
 
-    chipsEl.addEventListener('click', function (e) {
-        var b = e.target.closest('.pf-chip'); if (!b) return;
-        state.category = b.dataset.cat; state.expanded = false;
-        chipsEl.querySelectorAll('.pf-chip').forEach(function (x) {
-            x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+    if (chipsEl) {
+        chipsEl.addEventListener('click', function (e) {
+            var b = e.target.closest('.pf-chip'); if (!b) return;
+            state.category = b.dataset.cat; state.expanded = false;
+            chipsEl.querySelectorAll('.pf-chip').forEach(function (x) {
+                x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+            });
+            apply();
         });
-        apply();
-    });
+    }
 
     if (sortEl) {
         sortEl.addEventListener('change', function () {
@@ -775,11 +816,15 @@
     }
 
     function toggle() {
-        state.expanded = !state.expanded; apply();
-        if (!state.expanded) document.getElementById('products').scrollIntoView({ behavior: 'smooth' });
+        state.expanded = !state.expanded;
+        apply();
+        if (!state.expanded) {
+            var section = document.getElementById('products');
+            if (section) section.scrollIntoView({ behavior: 'smooth' });
+        }
     }
-    moreBtn.addEventListener('click', toggle);
-    viewAllBtn.addEventListener('click', toggle);
+    if (moreBtn) moreBtn.addEventListener('click', toggle);
+    if (viewAllBtn) viewAllBtn.addEventListener('click', toggle);
 
     function goCheckout() {
         if (CHECKOUT_URL) { window.location.href = CHECKOUT_URL; }
@@ -907,6 +952,12 @@
     if (qvAdd) qvAdd.addEventListener('click', function () { addFromQuickView(false); });
     if (qvBuy) qvBuy.addEventListener('click', function () { addFromQuickView(true); });
 
+    buildChips();
     apply();
+
+    /* Handle mobile bfcache / back-forward restores: always re-apply visibility */
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) apply();
+    });
 })();
 </script>
