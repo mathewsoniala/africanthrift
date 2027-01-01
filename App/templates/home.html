@@ -4,11 +4,11 @@
 {% block body %}
 <style>
     html {
-    scroll-behavior: smooth;
+        scroll-behavior: smooth;
     }
 
     #products, #brands, #categories, #new-arrivals, #footer {
-    scroll-margin-top: 80px;   /* match your navbar height */
+        scroll-margin-top: 80px;
     }
 
     .hero {
@@ -25,7 +25,6 @@
         color: #fff;
     }
 
-    /* Soft spotlight + faint speed lines for texture */
     .hero::before {
         content: "";
         position: absolute;
@@ -36,7 +35,6 @@
             repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 10px);
     }
 
-    /* Big outlined background words */
     .hero-ghost {
         position: absolute;
         z-index: -2;
@@ -55,7 +53,6 @@
     .ghost-top { top: 4%; right: 10%; }
     .ghost-bottom { bottom: 1%; right: 2%; }
 
-    /* Lime "paint stroke" behind the shoe */
     .hero-stroke {
         position: absolute;
         z-index: -1;
@@ -77,7 +74,6 @@
         clip-path: polygon(10% 0, 100% 30%, 90% 100%, 0 70%);
     }
 
-    /* Headline */
     .hero h1 {
         font-weight: 800;
         text-transform: uppercase;
@@ -95,7 +91,6 @@
         margin-bottom: 1.75rem;
     }
 
-    /* Buttons */
     .btn-hero-primary,
     .btn-hero-outline {
         font-weight: 600;
@@ -129,8 +124,6 @@
         transform: translateY(-2px);
     }
 
-    /* Shoe: a white glow behind it, and the photo is multiplied onto it so
-       a white photo background melts into the dark hero */
     .shoe-stage { position: relative; }
 
     .shoe-stage::before {
@@ -158,7 +151,6 @@
         50%      { transform: rotate(-10deg) translateY(-12px); }
     }
 
-    /* Slide indicator (01 --- 02 03) */
     .hero-dots {
         position: absolute;
         right: 2rem;
@@ -179,12 +171,88 @@
         background: var(--lime);
     }
 
+    /* ---------- Tablet ---------- */
     @media (max-width: 991.98px) {
         .hero { padding: 2.5rem 0 4rem; text-align: center; }
         .hero p.lead-text { margin-inline: auto; }
         .shoe-stage { max-width: 520px; margin: 2rem auto 0; }
         .ghost-top { top: 2%; right: 4%; }
         .hero-stroke { width: 80%; right: -20%; }
+    }
+
+    /* ---------- Phone: smaller hero ---------- */
+    @media (max-width: 576px) {
+        .hero {
+            min-height: auto;
+            padding: 1.75rem 0 2.25rem;
+        }
+
+        .hero h1 {
+            font-size: 2rem;
+            line-height: 1.05;
+            margin-bottom: 0.75rem;
+        }
+
+        .hero p.lead-text {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+            max-width: 20rem;
+        }
+
+        .btn-hero-primary,
+        .btn-hero-outline {
+            padding: 0.5rem 1rem;
+            font-size: 0.8rem;
+            border-radius: 0.35rem;
+        }
+
+        .hero .gap-3 { gap: 0.5rem !important; }
+
+        .shoe-stage {
+            max-width: 280px;
+            margin: 1.25rem auto 0;
+        }
+
+        .hero-ghost {
+            font-size: 3.2rem;
+            -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.12);
+        }
+
+        .ghost-top { top: 3%; right: 2%; }
+        .ghost-bottom { bottom: 2%; right: 0; }
+
+        .hero-stroke {
+            width: 75%;
+            right: -18%;
+            opacity: 0.8;
+        }
+
+        .hero-stroke.thin {
+            width: 35%;
+            height: 9%;
+            top: 60%;
+        }
+
+        .hero-dots {
+            right: 0.75rem;
+            bottom: 0.6rem;
+            font-size: 0.65rem;
+            gap: 0.4rem;
+        }
+
+        .hero-dots i { width: 1.5rem; }
+    }
+
+    @media (max-width: 360px) {
+        .hero h1 { font-size: 1.75rem; }
+        .shoe-stage { max-width: 240px; }
+        .hero p.lead-text { font-size: 0.8rem; }
+        .btn-hero-primary,
+        .btn-hero-outline {
+            padding: 0.45rem 0.85rem;
+            font-size: 0.75rem;
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -194,7 +262,6 @@
 </style>
 
 <section class="hero" aria-label="Featured collection">
-    <!-- Decorative background -->
     <span class="hero-ghost ghost-top" aria-hidden="true">Never</span>
     <span class="hero-ghost ghost-bottom" aria-hidden="true">Stop</span>
     <span class="hero-stroke" aria-hidden="true"></span>
@@ -203,7 +270,7 @@
     <div class="container-fluid px-4 px-lg-5">
         <div class="row align-items-center g-4">
 
-            <div class="col-lg-5 ">
+            <div class="col-lg-5">
                 <h1>Own<br>Every<br><span class="lime">Step</span></h1>
                 <p class="lead-text">
                     Explore the best collection of branded shoes and move
