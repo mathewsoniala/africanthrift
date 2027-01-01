@@ -67,7 +67,7 @@
 
   /* Layout — force grid */
   .app { display: grid !important; grid-template-columns: 210px minmax(0, 1fr) !important; min-height: 100vh; width: 100%; }
-  .main { min-width: 0; padding-bottom: 16px; }
+  .main { min-width: 0; padding-bottom: 16px; overflow-x: clip; }
 
   /* Sidebar */
   .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; background: var(--side); color: #fff; padding: 24px 0; grid-column: 1; }
@@ -103,14 +103,15 @@
     box-shadow: 0 6px 16px -12px rgb(31 43 51 / .25);
     backdrop-filter: saturate(140%) blur(6px);
   }
-  .top h1 { font-size: 1.35rem; font-weight: 800; margin-right: auto; }
-  .icon-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
+  .top h1 { font-size: 1.35rem; font-weight: 800; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; }
   .menu-btn { display: none; }
-  .search { display: flex; width: min(300px, 35%); border: 1.5px solid var(--accent); border-radius: 999px; overflow: hidden; background: #fff; }
-  .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 14px; font-size: .85rem; }
-  .search button { padding: 0 12px; background: var(--accent-soft); display: grid; place-items: center; }
+  .search { display: flex; width: min(300px, 35%); border: 1.5px solid var(--accent); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 6px 14px; font-size: .85rem; color: var(--text); }
+  .search input::placeholder { color: var(--muted); }
+  .search button { padding: 0 12px; background: var(--accent-soft); color: var(--text); display: grid; place-items: center; flex: none; }
 
-  .theme { position: relative; display: flex; justify-content: space-between; align-items: center; width: 56px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); font-size: .75rem; }
+  .theme { position: relative; display: flex; justify-content: space-between; align-items: center; width: 56px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); font-size: .75rem; flex: none; }
   .theme .knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 20px; border-radius: 999px; background: var(--side); transition: transform .2s; }
   .theme .i { position: relative; z-index: 1; }
   .theme .sun { color: #fff; }
@@ -190,18 +191,82 @@
 
   :root[data-theme="dark"] .panel-title { color: var(--text) !important; }
 
-  /* Mobile */
+  /* ---------- Mobile & Tablet ---------- */
   @media (max-width: 760px) {
     .app { grid-template-columns: minmax(0, 1fr) !important; }
-    .side { position: fixed; z-index: 30; left: 0; width: 220px; transform: translateX(-100%); visibility: hidden; transition: transform .25s, visibility .25s; }
-    .scrim { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: none; }
-    .app.nav-open .side, .app:has(#menu-btn[aria-expanded="true"]) .side { transform: none; visibility: visible; }
-    .app.nav-open .scrim, .app:has(#menu-btn[aria-expanded="true"]) .scrim { display: block; }
+    .side {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      z-index: 40;
+      left: 0;
+      width: min(240px, 82vw);
+      height: 100dvh;
+      transform: translateX(-100%);
+      transition: transform .25s ease;
+      box-shadow: 8px 0 28px rgb(0 0 0 / .28);
+      visibility: visible;
+    }
+    .app.nav-open .side { transform: none; }
+    .scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgb(0 0 0 / .48);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .2s ease, visibility .2s ease;
+    }
+    .app.nav-open .scrim { opacity: 1; visibility: visible; }
+    body.nav-locked { overflow: hidden; }
+
     .menu-btn { display: grid; }
-    .top { position: sticky; top: 0; margin: 10px; z-index: 15; flex-wrap: wrap; gap: 10px; }
-    .top h1 { font-size: 1.1rem; }
-    .search { order: 1; width: 100%; }
+
+    .top {
+      margin: 8px 8px 0;
+      padding: 10px 12px;
+      gap: 8px 10px;
+      flex-wrap: wrap;
+      border-radius: 12px;
+    }
+    .top h1 {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 1.08rem;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .search {
+      order: 5;
+      width: 100%;
+      flex: 1 0 100%;
+    }
+    .search input {
+      font-size: 16px; /* prevents iOS zoom on focus */
+      padding: 8px 14px;
+    }
+    .search button { padding: 0 14px; }
+
+    .icon-btn { width: 40px; height: 40px; }
+    .theme { height: 28px; width: 58px; }
+
+    .nav a { padding: 12px 18px; font-size: .95rem; }
+    .logout { padding: 20px 24px 0; }
   }
+
+  @media (max-width: 480px) {
+    .top {
+      margin: 6px 6px 0;
+      padding: 10px;
+      gap: 8px;
+    }
+    .top h1 { font-size: 1rem; }
+    .icon-btn { width: 42px; height: 42px; }
+    .search input { padding: 9px 14px; }
+  }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -218,7 +283,7 @@
       <path d="M14 11v6"/>
     </symbol>
 
-    <!-- NEW: cash / payout icon -->
+    <!-- cash / payout icon -->
     <symbol id="i-cash" viewBox="0 0 24 24">
       <rect width="20" height="12" x="2" y="6" rx="2"/>
       <circle cx="12" cy="12" r="2"/>
@@ -301,6 +366,45 @@
 </div>
 
 <script src="{% static 'dashboard/js/dashboard.js' %}"></script>
+<script>
+(function () {
+  var app = document.querySelector('.app');
+  var btn = document.getElementById('menu-btn');
+  var side = document.getElementById('side');
+  var scrim = document.querySelector('[data-nav-close]');
+
+  function setOpen(open) {
+    if (!app || !btn) return;
+    app.classList.toggle('nav-open', open);
+    document.body.classList.toggle('nav-locked', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (side) side.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+
+  if (btn) {
+    btn.addEventListener('click', function () {
+      setOpen(!app.classList.contains('nav-open'));
+    });
+  }
+  if (scrim) {
+    scrim.addEventListener('click', function () { setOpen(false); });
+  }
+  if (side) {
+    side.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () { setOpen(false); });
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && app && app.classList.contains('nav-open')) {
+      setOpen(false);
+      if (btn) btn.focus();
+    }
+  });
+  window.addEventListener('resize', function () {
+    if (window.innerWidth > 760 && app && app.classList.contains('nav-open')) setOpen(false);
+  });
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
