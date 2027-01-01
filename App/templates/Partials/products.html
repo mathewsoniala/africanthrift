@@ -240,7 +240,7 @@
     }
     .qv-size-none { font-size: 0.76rem; color: var(--pf-muted); }
 
-    /* ---------- Quick-view modal action bar (professional button system) ---------- */
+    /* ---------- Quick-view modal action bar ---------- */
     .qv-actions {
         display: flex;
         gap: 0.5rem;
@@ -250,7 +250,6 @@
         border-top: 1px solid var(--pf-line);
     }
 
-    /* Shared geometry across all 3 controls */
     .qv-actions .pf-btn,
     .qv-actions .wishlist-btn {
         height: 42px;
@@ -304,25 +303,47 @@
         transform: translateY(-1px);
     }
 
-    /* Primary CTA: Buy now — high specificity so theme rules cannot blank it out */
-    #quickViewModal .qv-actions .pf-buy {
-        background: var(--pf-accent);
-        background-color: var(--pf-accent);
-        color: #fff;
-        border: 1px solid var(--pf-accent-dark);
-        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    /* Primary CTA: Buy now — hardened against global theme overrides */
+    #quickViewModal .qv-actions .pf-buy,
+    #quickViewModal .qv-actions .pf-buy:link,
+    #quickViewModal .qv-actions .pf-buy:visited {
+        background: var(--pf-accent) !important;
+        background-color: var(--pf-accent) !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        border: 1px solid var(--pf-accent-dark) !important;
+        text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12);
         box-shadow:
             0 1px 2px rgba(52, 93, 126, 0.30),
             0 4px 10px rgba(63, 111, 149, 0.28);
     }
-    #quickViewModal .qv-actions .pf-buy:hover {
-        background: var(--pf-accent-dark);
-        background-color: var(--pf-accent-dark);
-        border-color: var(--pf-accent-dark);
+    #quickViewModal .qv-actions .pf-buy:hover,
+    #quickViewModal .qv-actions .pf-buy:focus {
+        background: var(--pf-accent-dark) !important;
+        background-color: var(--pf-accent-dark) !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        border-color: var(--pf-accent-dark) !important;
         box-shadow:
             0 2px 4px rgba(52, 93, 126, 0.34),
             0 7px 16px rgba(63, 111, 149, 0.34);
         transform: translateY(-1px);
+    }
+    #quickViewModal .qv-actions .pf-buy:active {
+        background: var(--pf-accent-dark) !important;
+        background-color: var(--pf-accent-dark) !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+    }
+    #quickViewModal .qv-actions .pf-buy:disabled,
+    #quickViewModal .qv-actions .pf-buy:disabled:hover {
+        background: var(--pf-soft) !important;
+        background-color: var(--pf-soft) !important;
+        color: #9aa7b6 !important;
+        -webkit-text-fill-color: #9aa7b6 !important;
+        border-color: var(--pf-line) !important;
+        box-shadow: none !important;
+        transform: none !important;
     }
 
     /* Wishlist heart */
@@ -340,7 +361,7 @@
         box-shadow: 0 1px 2px rgba(31, 42, 55, 0.10);
     }
 
-    /* Disabled / on hold */
+    /* Disabled / on hold for all modal buttons */
     .qv-actions .pf-btn:disabled,
     .qv-actions .pf-btn:disabled:hover,
     .qv-actions .pf-btn:disabled:active {
@@ -383,7 +404,7 @@
         .pf-actions { gap: 0.25rem; margin-top: 0.5rem; }
         .pf-btn { padding: 0.4rem 0.2rem; font-size: 0.66rem; border-radius: 7px; }
         .pf-view { font-size: 0.66rem; padding: 0 0.4rem; }
-        .pf-view span { display: none; }  /* icon only on tablet/phone */
+        .pf-view span { display: none; }
         .qv-media { height: 200px; }
         .qv-name { font-size: 1.05rem; }
         .qv-price { font-size: 1.15rem; }
@@ -666,7 +687,6 @@
     if (!grid || grid.dataset.init) return;
     grid.dataset.init = '1';
 
-    /* Preselect sort dropdown from ?sort= without inline Django tags inside <option> */
     var sortEl = document.getElementById('pfSort');
     if (sortEl) {
         var wantedSort = '{{ request.GET.sort|default:"featured" }}';
