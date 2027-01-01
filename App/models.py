@@ -74,8 +74,9 @@ class User(AbstractUser):
         OTHER = 'other', 'Other'
         UNSPECIFIED = '', 'Prefer not to say'
 
-    first_name = models.CharField(max_length=150)
-    last_name = models.CharField(max_length=150)
+    # Allow blank so Google OAuth auto-signup never fails when names are omitted
+    first_name = models.CharField(max_length=150, blank=True, default='')
+    last_name = models.CharField(max_length=150, blank=True, default='')
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=Role.choices,
                             default=Role.CUSTOMER, db_index=True)

@@ -178,8 +178,18 @@ ACCOUNT_LOGIN_METHODS = {'username', 'email'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 ACCOUNT_EMAIL_VERIFICATION = os.environ.get('ACCOUNT_EMAIL_VERIFICATION', 'none')
 
+# Force allauth to generate https:// OAuth callback URIs in production
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+
 SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
+
+# Custom adapters:
+# - AccountAdapter: unique username generation for social signups
+# - SocialAccountAdapter: syncs django.contrib.sites domain with Render host
+#   and fills missing first/last names from Google's payload
+ACCOUNT_ADAPTER = 'App.adapters.AccountAdapter'
+SOCIALACCOUNT_ADAPTER = 'App.adapters.SocialAccountAdapter'
 
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
