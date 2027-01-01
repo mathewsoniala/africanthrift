@@ -26,6 +26,7 @@
   gap: 6px;
   box-shadow: 0 1px 3px rgb(31 43 51 / .04);
   overflow: hidden;
+  min-width: 0;
 }
 .kpi .kpi-top { display: flex; align-items: center; gap: 12px; }
 .kpi .kpi-icon {
@@ -50,12 +51,21 @@
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 16px;
 }
-.dash-grid > .panel { min-width: 0; }
+.dash-grid--three {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.dash-grid--bottom {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+.dash-grid > .panel,
+.dash-grid > .bottom-row { min-width: 0; }
+
 .panel {
   background: #fff; border: 1px solid var(--line); border-radius: 14px;
   padding: 18px 20px; box-shadow: 0 1px 3px rgb(31 43 51 / .04);
+  min-width: 0;
 }
-.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
 .panel-title { font-size: 1.05rem; font-weight: 800; margin: 0; }
 .panel-search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .8rem; background: #fff; }
 .panel-search input { border: 0; outline: none; background: transparent; font: inherit; width: 140px; }
@@ -91,7 +101,7 @@ table.orders tbody tr:last-child td { border-bottom: 0; }
 
 /* ===== Recent customers ===== */
 .cust-list { display: grid; gap: 10px; }
-.cust { display: flex; align-items: center; gap: 10px; }
+.cust { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cust .av {
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--accent-soft); color: var(--text);
@@ -99,8 +109,8 @@ table.orders tbody tr:last-child td { border-bottom: 0; }
   flex: none; overflow: hidden;
 }
 .cust .av img { width: 100%; height: 100%; object-fit: cover; }
-.cust .name { font-weight: 800; font-size: .86rem; }
-.cust .meta { font-size: .72rem; color: var(--muted); }
+.cust .name { font-weight: 800; font-size: .86rem; overflow-wrap: anywhere; }
+.cust .meta { font-size: .72rem; color: var(--muted); overflow-wrap: anywhere; }
 
 /* ===== Sellers & Customers summary panel ===== */
 .people-grid {
@@ -190,7 +200,7 @@ table.orders tbody tr:last-child td { border-bottom: 0; }
 .top-sellers-mini .s-rev { font-weight: 800; color: var(--mint-line); }
 
 /* ===== Donut (revenue by category) ===== */
-.donut-wrap { display: flex; align-items: center; gap: 20px; }
+.donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .donut { width: 150px; height: 150px; flex: none; }
 .donut circle { fill: none; stroke-width: 20; }
 .donut-label { text-align: center; font-weight: 800; }
@@ -202,7 +212,7 @@ table.orders tbody tr:last-child td { border-bottom: 0; }
 /* ===== Sales by county ===== */
 .county-list { display: grid; gap: 10px; margin-top: 12px; }
 .county { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: .82rem; }
-.county b { font-weight: 800; }
+.county b { font-weight: 800; overflow-wrap: anywhere; }
 .county .bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; grid-column: 1 / -1; }
 .county .bar i { display: block; height: 100%; background: #2dd4bf; border-radius: 999px; }
 
@@ -211,6 +221,7 @@ table.orders tbody tr:last-child td { border-bottom: 0; }
 .promo {
   display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center;
   background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  min-width: 0;
 }
 .promo .pic { width: 120px; height: 140px; border-radius: 12px; overflow: hidden; background: var(--mint); border: 1px solid var(--line); }
 .promo .pic img { width: 100%; height: 100%; object-fit: cover; }
@@ -231,14 +242,51 @@ table.sellers tbody tr:last-child td { border-bottom: 0; }
 /* ===== Responsive ===== */
 @media (max-width: 1180px) {
   .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-grid, .bottom-row { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid,
+  .dash-grid--three,
+  .dash-grid--bottom,
+  .bottom-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 760px) {
+  .dash { margin: 10px 10px 0; gap: 12px; }
+  .panel { padding: 14px; border-radius: 12px; }
+  .panel-title { font-size: .98rem; }
+  .panel-search { width: 100%; }
+  .panel-search input { width: 100%; }
+
+  /* KPI cards: single column */
+  .kpi-row { grid-template-columns: 1fr; gap: 12px; }
+  .kpi { padding: 14px; }
+  .kpi .kpi-value { font-size: 1.35rem; }
+
+  /* People summary inner tiles: 2 up when wide enough, else stack */
+  .people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .people-col { padding: 10px 12px; }
+  .people-total { font-size: 1.3rem; }
+
+  /* Recent orders table scrolls horizontally */
+  .panel:has(table.orders),
+  .panel:has(table.sellers) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.orders, table.sellers { min-width: 560px; }
+
+  .bar-chart { height: 200px; }
+  .donut { width: 120px; height: 120px; }
+  .donut-wrap { gap: 14px; }
+
+  .promo { grid-template-columns: 84px 1fr; padding: 12px; gap: 12px; }
+  .promo .pic { width: 84px; height: 96px; }
+  .promo .title { font-size: .92rem; }
+  .promo .price { font-size: 1rem; }
+}
+
 @media (max-width: 600px) {
-  .kpi-row { grid-template-columns: 1fr; }
-  .promo { grid-template-columns: 90px 1fr; }
-  .promo .pic { width: 90px; height: 100px; }
-  .kpi .kpi-spark { display: none; }
   .people-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .kpi-row { grid-template-columns: 1fr; }
+  .kpi .kpi-spark { display: none; }
 }
 </style>
 {% endblock %}
@@ -351,8 +399,8 @@ table.sellers tbody tr:last-child td { border-bottom: 0; }
 
   </div>
 
-  <!-- ============ ROW 3: Customers + Sellers summary + Donut + County ============ -->
-  <div class="dash-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);">
+  <!-- ============ ROW 3: Customers + Sellers summary + Donut ============ -->
+  <div class="dash-grid dash-grid--three">
 
     <section class="panel">
       <div class="panel-head"><h3 class="panel-title">Recent Customers</h3></div>
@@ -453,7 +501,7 @@ table.sellers tbody tr:last-child td { border-bottom: 0; }
   </div>
 
   <!-- ============ ROW 4: Sales by County + Promo + Top Seller table ============ -->
-  <div class="dash-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);">
+  <div class="dash-grid dash-grid--bottom">
 
     <section class="panel">
       <div class="panel-head"><h3 class="panel-title">Sales by County</h3></div>
@@ -472,7 +520,7 @@ table.sellers tbody tr:last-child td { border-bottom: 0; }
       {% endif %}
     </section>
 
-    <div class="bottom-row" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);">
+    <div class="bottom-row">
       <section class="panel" style="padding:0;background:transparent;border:0;box-shadow:none">
         <div class="promo">
           <div class="pic">
