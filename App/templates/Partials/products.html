@@ -701,28 +701,12 @@
 
     var money = new Intl.NumberFormat('en-KE', { style: 'currency', currency: CURRENCY, maximumFractionDigits: 0 });
 
-    /* Stable featured order across refreshes (generated once per session/page load) */
-    var FEATURED_ORDER_KEY = 'pf-featured-order-v1';
-    function getFeaturedOrder() {
-        var saved = null;
-        try { saved = JSON.parse(sessionStorage.getItem(FEATURED_ORDER_KEY) || 'null'); } catch (e) { saved = null; }
-        if (Array.isArray(saved) && saved.length === cards.length) return saved;
-        var ids = cards.map(function (c) { return c.dataset.id; });
-        for (var i = ids.length - 1; i > 0; i--) {
+    function shuffleInPlace(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
             var j = Math.floor(Math.random() * (i + 1));
-            var t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+            var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
         }
-        try { sessionStorage.setItem(FEATURED_ORDER_KEY, JSON.stringify(ids)); } catch (e) {}
-        return ids;
-    }
-    var featuredOrder = getFeaturedOrder();
-
-    function byFeaturedOrder(a, b) {
-        var ia = featuredOrder.indexOf(a.dataset.id);
-        var ib = featuredOrder.indexOf(b.dataset.id);
-        if (ia === -1) ia = 999999;
-        if (ib === -1) ib = 999999;
-        return ia - ib;
+        return arr;
     }
 
     function buildChips() {
@@ -753,22 +737,18 @@
         var list = cards.filter(function (c) {
             return state.category === 'all' || c.dataset.category === state.category;
         });
-        if (state.sort === 'featured') list.sort(byFeaturedOrder);
+        if (state.sort === 'featured') shuffleInPlace(list);
         else if (sorters[state.sort]) list.sort(sorters[state.sort]);
 
-        /* Progressive: compute the visible set BEFORE toggling hidden */
         var visibleSet = [];
         list.forEach(function (c, i) {
             if (state.expanded || i < INITIAL) visibleSet.push(c);
         });
 
-        /* Reorder all cards into grid, keep others in DOM but hidden */
-        var visibleIndex = 0;
         list.forEach(function (c) { grid.appendChild(c); });
         cards.forEach(function (c) {
             if (visibleSet.indexOf(c) !== -1) {
                 c.hidden = false;
-                visibleIndex++;
             } else {
                 c.hidden = true;
             }
@@ -955,7 +935,7 @@
     buildChips();
     apply();
 
-    /* Handle mobile bfcache / back-forward restores: always re-apply visibility */
+    /* Handle mobile bfcache / back-forward restores */
     window.addEventListener('pageshow', function (e) {
         if (e.persisted) apply();
     });
