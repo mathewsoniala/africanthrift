@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import json
 import logging
@@ -21,7 +22,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from reportlab.lib import colors
@@ -31,7 +34,10 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .forms import AddressForm, CheckoutForm, MpesaNumberForm, SignUpForm
-from .models import *
+from .models import (
+    Brand, Category, Order, OrderItem, PaymentAttempt, Product,
+    SellerApplication, get_store_settings,
+)
 from .mpesa import MpesaError, stk_push
 from .utils import normalize_kenyan_phone
 
@@ -39,6 +45,17 @@ logger = logging.getLogger(__name__)
 
 
 # ---------- Auth ----------
+LOGIN_MAX_ATTEMPTS = 10
+LOGIN_LOCK_SECONDS = 15 * 60
+
+
+def _login_key(username):
+    digest = hashlib.sha256(username.strip().lower().encode()).hexdigest()
+    return f"login_attempts:{digest}"
+
+
+@sensitive_post_parameters('password1', 'password2')
+@never_cache
 def SignUp(request):
     if request.user.is_authenticated:
         return redirect('home')
@@ -52,24 +69,44 @@ def SignUp(request):
     return render(request, 'signup.html', {"form": form})
 
 
+@sensitive_post_parameters('password')
+@never_cache
 def Signin(request):
     if request.user.is_authenticated:
         return redirect('home')
 
     next_url = request.POST.get('next') or request.GET.get('next') or ''
-    form = AuthenticationForm(request, data=request.POST or None)
 
-    if request.method == 'POST' and form.is_valid():
-        login(request, form.get_user())
-        if not request.POST.get('remember'):
-            request.session.set_expiry(0)
+    def show(form, **extra):
+        status = 429 if extra.get('locked') else 200
+        context = {'form': form, 'next': next_url, **extra}
+        return render(request, 'signin.html', context, status=status)
 
-        if next_url and url_has_allowed_host_and_scheme(
-                next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-            return redirect(next_url)
-        return redirect('home')
+    if request.method != 'POST':
+        return show(AuthenticationForm(request))
 
-    return render(request, 'signin.html', {'form': form, 'next': next_url})
+    key = _login_key(request.POST.get('username', ''))
+    attempts = cache.get(key, 0)
+    if attempts >= LOGIN_MAX_ATTEMPTS:
+        logger.warning("Sign-in blocked after too many failed attempts")
+        return show(AuthenticationForm(request), locked=True)
+
+    # Count the attempt before checking the password; success clears it.
+    cache.set(key, attempts + 1, LOGIN_LOCK_SECONDS)
+
+    form = AuthenticationForm(request, data=request.POST)
+    if not form.is_valid():
+        return show(form)
+
+    cache.delete(key)
+    login(request, form.get_user())
+    if not request.POST.get('remember'):
+        request.session.set_expiry(0)
+
+    if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(next_url)
+    return redirect('home')
 
 
 @require_POST
@@ -79,9 +116,17 @@ def Signout(request):
 
 
 # ---------- Search ----------
+MAX_SEARCH_LENGTH = 100
+MAX_SEARCH_TERMS = 8
+
+
+def _search_query(request):
+    return request.GET.get('q', '').strip()[:MAX_SEARCH_LENGTH]
+
+
 def _search_products(q):
     products = Product.objects.all()
-    for term in q.split():
+    for term in q.split()[:MAX_SEARCH_TERMS]:
         products = products.filter(
             Q(name__icontains=term) |
             Q(brand__icontains=term) |
@@ -92,7 +137,7 @@ def _search_products(q):
 
 
 def search(request):
-    q = request.GET.get('q', '').strip()
+    q = _search_query(request)
     products = _search_products(q) if q else Product.objects.none()
     return render(request, 'search_results.html', {
         'query': q,
@@ -102,7 +147,7 @@ def search(request):
 
 
 def search_suggest(request):
-    q = request.GET.get('q', '').strip()
+    q = _search_query(request)
     if len(q) < 2:
         return JsonResponse({'results': []})
     results = [
@@ -167,6 +212,7 @@ def Products(request):
 
 
 def SaleProducts(request):
+    """Storefront page showing only products with a live offer."""
     products = (
         Product.objects
         .with_offers()
@@ -175,6 +221,7 @@ def SaleProducts(request):
         .order_by("-created_at")
     )
     return render(request, "sale_products.html", {"products": products})
+
 
 def Brands(request):
     return render(request, 'brands.html', {
@@ -435,7 +482,7 @@ def _send_stk_push(order):
 @login_required
 def Checkout(request):
     u = request.user
-    store = get_store_settings()              # ← live value from Settings page
+    store = get_store_settings()
     delivery_fee = store.delivery_fee
 
     initial = {
@@ -446,25 +493,26 @@ def Checkout(request):
     cart_error = None
 
     if request.method == 'POST':
-        lines, cart_error = _build_order_lines(request.POST.get('cart_json'), request.user)
+        lines, cart_error = _build_order_lines(request.POST.get('cart_json'), u)
 
         if form.is_valid() and not cart_error:
             with transaction.atomic():
                 order = form.save(commit=False)
                 order.payment_method = Order.PaymentMethod.MPESA
-                order.user = request.user
-                order.subtotal = sum((l['product'].price * l['qty'] for l in lines), Decimal('0'))
-                order.delivery_fee = delivery_fee          # ← snapshot into the order
+                order.user = u
+                order.subtotal = sum(
+                    (line['product'].price * line['qty'] for line in lines), Decimal('0'))
+                order.delivery_fee = delivery_fee  # snapshot into the order
                 order.total = order.subtotal + order.delivery_fee
                 order.save()
 
                 OrderItem.objects.bulk_create([
-                    OrderItem(order=order, product=l['product'],
-                              product_name=l['product'].name,
-                              unit_price=l['product'].price,
-                              size=l['size'], quantity=l['qty'],
-                              seller = l['product'].seller)
-                for l in lines
+                    OrderItem(order=order, product=line['product'],
+                              product_name=line['product'].name,
+                              unit_price=line['product'].price,
+                              size=line['size'], quantity=line['qty'],
+                              seller=line['product'].seller)
+                    for line in lines
                 ])
 
             error = _send_stk_push(order)
@@ -475,7 +523,7 @@ def Checkout(request):
     return render(request, 'checkout.html', {
         'form': form,
         'cart_error': cart_error,
-        'delivery_fee': delivery_fee,          # ← pass live value to the template
+        'delivery_fee': delivery_fee,
     })
 
 
@@ -510,7 +558,7 @@ def OrderPaymentStatus(request, reference):
     return JsonResponse({'state': order.payment_state, 'message': order.payment_result_desc})
 
 
-# ---------- M-Pesa callback (fully functional) ----------
+# ---------- M-Pesa callback ----------
 @csrf_exempt
 @require_POST
 def MpesaCallback(request, secret):
@@ -552,7 +600,8 @@ def MpesaCallback(request, secret):
 
     receipt = str(items.get('MpesaReceiptNumber') or '')[:30]
     accepted = JsonResponse({'ResultCode': 0, 'ResultDesc': 'Accepted'})
-    logger.info("M-Pesa callback: checkout=%s result=%s receipt=%s", checkout_id, result_code, receipt or '-')
+    logger.info("M-Pesa callback: checkout=%s result=%s receipt=%s",
+                checkout_id, result_code, receipt or '-')
 
     # 3. Lock and update the order atomically
     with transaction.atomic():
@@ -597,9 +646,8 @@ def MpesaCallback(request, secret):
                 order.paid_at = timezone.now()
                 fields += ['status', 'paid_at']
 
-                # Mark the pair(s) sold — clears hold and removes from storefront
-                conflict = _mark_items_sold(order)
-                if conflict:
+                # Mark the pair(s) sold: clears hold and removes from storefront
+                if _mark_items_sold(order):
                     order.payment_result_desc = 'Paid, but an item was already sold. Refund this customer.'
                     logger.error("Order %s contains an item that was already sold", order.reference)
                 else:
@@ -731,6 +779,7 @@ def OrderReceipt(request, reference):
     return response
 
 
+# ---------- Account ----------
 ORDERS_PER_PAGE = 8
 ORDER_FILTERS = [
     ('all', 'All'),
@@ -744,7 +793,8 @@ ORDER_FILTERS = [
 def MyOrders(request):
     show = request.GET.get('show', 'all')
     orders = (Order.objects.filter(user=request.user)
-              .prefetch_related('items__product'))
+              .prefetch_related('items__product')
+              .order_by('-created_at'))
 
     if show == 'unpaid':
         orders = orders.filter(paid_at__isnull=True).exclude(status=Order.Status.CANCELLED)
@@ -809,14 +859,3 @@ def MyPayments(request):
         'paid_count': paid.count(),
         'total_paid': total_paid,
     })
-
-def SaleProducts(request):
-    """Storefront page showing only products with a live offer."""
-    products = (
-        Product.objects
-        .with_offers()          # prefetches offers; now valid on Product.objects
-        .discounted()           # live offers only
-        .select_related("reserved_order")
-        .order_by("-created_at")
-    )
-    return render(request, "sale_products.html", {"products": products})

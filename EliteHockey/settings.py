@@ -154,6 +154,13 @@ if os.environ.get('REDIS_URL'):
             'LOCATION': os.environ['REDIS_URL'],
         }
     }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+            'LOCATION': 'django_cache',
+        }
+    }
 
 
 # ---------- Sign in ----------
