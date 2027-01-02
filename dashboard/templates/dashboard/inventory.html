@@ -164,7 +164,7 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
     <a class="filter-pill {% if status == 'deleted' %}active{% endif %}" href="?status=deleted{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">Removed</a>
     <a class="filter-pill {% if status == 'all' %}active{% endif %}" href="?status=all{% if request.GET.q %}&q={{ request.GET.q|urlencode }}{% endif %}">All</a>
   </div>
-  <a class="btn-add" href="{% url 'dashboard:product_add' %}">
+  <a class="btn-add" href="{% url 'dashboard:product_add' %}?next={% url 'dashboard:inventory' %}">
     <svg class="i"><use href="#i-box"/></svg> Add product
   </a>
 </div>
@@ -228,7 +228,7 @@ table.inv tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 18%
               <svg class="i"><use href="#i-tag"/></svg>
             </a>
             {% endif %}
-            <a class="icon-btn" href="{% url 'dashboard:product_edit' p.pk %}" title="Edit" aria-label="Edit {{ p.name }}">
+            <a class="icon-btn" href="{% url 'dashboard:product_edit' p.pk %}?next={% url 'dashboard:inventory' %}" title="Edit" aria-label="Edit {{ p.name }}">
               <svg class="i"><use href="#i-wrench"/></svg>
             </a>
             <a class="icon-btn" href="{% url 'dashboard:product_detail' p.pk %}" title="View" aria-label="View {{ p.name }}">

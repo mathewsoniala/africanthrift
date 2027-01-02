@@ -81,6 +81,7 @@
 <div class="form-wrap">
   <form class="panel" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
     {% if form.non_field_errors %}
       <div class="field full">
@@ -150,7 +151,7 @@
     </div>
 
     <div class="actions">
-      <a class="btn btn-ghost" href="{% url 'dashboard:inventory' %}">Cancel</a>
+      <a class="btn btn-ghost" href="{{ next|default:'' }}{% if not next %}{% url 'dashboard:inventory' %}{% endif %}">Cancel</a>
       <button type="submit" class="btn btn-primary">
         {% if is_edit %}Save changes{% else %}Add product{% endif %}
       </button>

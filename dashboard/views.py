@@ -79,6 +79,18 @@ def base_context(request, active):
     }
 
 
+def _safe_next(request, fallback_name):
+    """Return validated ?next= URL or resolve fallback route name."""
+    target = request.POST.get('next') or request.GET.get('next') or ''
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return reverse(fallback_name)
+
+
 # ---------- Sign in / out ----------
 def _fail_key(request, username):
     ip = request.META.get('REMOTE_ADDR', '')
@@ -244,13 +256,18 @@ def ProductAdd(request):
     if request.method == "POST":
         form = ProductForm(request.POST, request.FILES)
         if form.is_valid():
-            form.save()
-            return redirect("dashboard:inventory")
+            product = form.save()
+            messages.success(request, f"Product “{product.name}” added.")
+            return redirect(_safe_next(request, "dashboard:inventory"))
     else:
         form = ProductForm()
 
     context = base_context(request, "inventory")
-    context.update({"form": form, "is_edit": False})
+    context.update({
+        "form": form,
+        "is_edit": False,
+        "next": request.GET.get("next", ""),
+    })
     return render(request, "dashboard/product_form.html", context)
 
 
@@ -280,13 +297,19 @@ def ProductEdit(request, pk):
     if request.method == "POST":
         form = ProductForm(request.POST, request.FILES, instance=product)
         if form.is_valid():
-            form.save()
-            return redirect("dashboard:inventory")
+            product = form.save()
+            messages.success(request, f"Product “{product.name}” updated.")
+            return redirect(_safe_next(request, "dashboard:inventory"))
     else:
         form = ProductForm(instance=product)
 
     context = base_context(request, "inventory")
-    context.update({"form": form, "is_edit": True, "product": product})
+    context.update({
+        "form": form,
+        "is_edit": True,
+        "product": product,
+        "next": request.GET.get("next", ""),
+    })
     return render(request, "dashboard/product_form.html", context)
 
 
@@ -294,7 +317,9 @@ def ProductEdit(request, pk):
 @require_POST
 def ProductDelete(request, pk):
     product = get_object_or_404(Product.all_objects, pk=pk)
+    name = product.name
     product.delete()
+    messages.success(request, f"Product “{name}” moved to Removed.")
     return redirect("dashboard:inventory")
 
 
@@ -837,11 +862,12 @@ def PayoutMarkPaid(request, pk):
         messages.error(request, "Enter the M-Pesa receipt before marking paid.")
         return redirect("dashboard:payouts")
 
-    payout.status = Payout.Status.PAID
-    payout.reference = receipt
-    payout.paid_at = timezone.now()
-    payout.save(update_fields=["status", "reference", "paid_at"])
-    messages.success(request, f"Payout to {payout.seller.business} marked paid ({receipt}).")
+    try:
+        payout.mark_paid(receipt)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, f"Payout to {payout.seller.business} marked paid ({receipt}).")
     return redirect("dashboard:payouts")
 
 
@@ -902,11 +928,12 @@ def SellerApprove(request, pk):
 
         seller, _ = Seller.objects.get_or_create(
             user=user,
-            defaults={"business": app.business, "approved_at": timezone.now()},
+            defaults={"business": app.business},
         )
+        seller.business = app.business
         seller.is_active = True
-        seller.approved_at = seller.approved_at or timezone.now()
         seller.save()
+        seller.approve()
 
         business_name = app.business
         email = app.email
